@@ -8,7 +8,7 @@ use DomainException;
 
 class LegacyIntake
 {
-    private const SOURCES = ['TravelManagementSystem' => 'MLP', 'TravelMngSys' => 'EMAS'];
+    public const SOURCES = ['TravelManagementSystem' => 'MLP', 'TravelMngSys' => 'EMAS'];
 
     private const TABLES = ['employees', 'users', 'surat_tugas', 'business_trips', 'ticket_requests', 'train_requests', 'externals', 'onboarding_user', 'allowences', 'cuti_rosters', 'plan_cuti_rosters', 'rabs', 'flights'];
 

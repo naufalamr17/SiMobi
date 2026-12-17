@@ -6,6 +6,9 @@
         <div class="row justify-between"><span class="tag">{{ Str::headline($document->status) }}</span><strong>IDR {{ number_format($document->amount) }}</strong></div>
         <h2 class="mt-4">{{ $document->destination }} · {{ $document->departure }}</h2>
         <p>{{ json_decode($document->payload)->purpose }}</p>
+        @isset($snapshot['legacy'])
+            <p class="mt-2">Imported · {{ $snapshot['legacy']['reference'] }} · {{ $snapshot['legacy']['number'] }}</p>
+        @endisset
         @if(isset($snapshot['approval']))
             <p class="mt-2">Version #{{ $snapshot['rule'] }} · {{ $snapshot['approval']['path'] }} · {{ count($snapshot['approval']['route']) }} approval stages</p>
         @endif
