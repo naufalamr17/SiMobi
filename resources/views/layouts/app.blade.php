@@ -30,6 +30,9 @@
         @endif
         @foreach($companies as $scope)
             <div class="text-xs mt-6 mb-1 text-emerald-300 tracking-widest uppercase">{{ $scope->code }}</div>
+            @if(in_array('admin',$scope->permissions) && in_array('*',$scope->branches))
+                <a href="{{ route('staff.index',$scope->id) }}">Staff access</a>
+            @endif
             @foreach(['employees.index'=>['maintain','Employees'],'rules.index'=>['admin','Travel rules'],'roster.index'=>['maintain','Actual Roster'],'reports.index'=>['reports','Reports & RAB']] as $route=>[$grant,$label])
                 @if(Route::has($route) && app(App\Policies\CompanyPolicy::class)->allows($scope,$grant))
                     <a href="{{ route($route,$scope->id) }}">{{ $label }}</a>

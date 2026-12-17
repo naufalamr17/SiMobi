@@ -59,6 +59,25 @@ class Directory
         $this->save('audits', ['company_id' => $company, 'user_id' => $user->id, 'event' => $event, 'details' => encrypt($details)]);
     }
 
+    public function staff(int $company): Collection
+    {
+        return DB::table('memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->leftJoin('employees as e', 'e.id', '=', 'm.employee_id')
+            ->where('m.company_id', $company)->select('m.*', 'u.email', 'u.name', 'e.nik')->orderBy('u.name')->get();
+    }
+
+    public function staffAccount(string $email, object $employee): User
+    {
+        $user = User::firstOrNew(['email' => strtolower($email)]);
+        if (! $user->exists) {
+            $user->name = $employee->name;
+            $user->password = bin2hex(random_bytes(32));
+            $user->email_verified_at = now();
+            $user->save();
+        }
+
+        return $user;
+    }
+
     public function account(string $identity): ?User
     {
         return User::where('active', true)->where('microsoft_identity', $identity)->first();
