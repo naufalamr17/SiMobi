@@ -1,0 +1,49 @@
+<?php
+
+namespace App\Repositories;
+
+use App\Models\User;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+class Trips
+{
+    public function __construct(private Directory $directory) {}
+
+    public function mine(User $user, Collection $companies): LengthAwarePaginator
+    {
+        return DB::table('trips')->where('user_id', $user->id)->whereIn('company_id', $companies->keys())->latest('id')->paginate(15);
+    }
+
+    public function get(int $id, bool $lock = false): object
+    {
+        $trip = DB::table('trips')->where('id', $id)->when($lock, fn ($query) => $query->lockForUpdate())->firstOrFail();
+        $trip->payload = json_decode($trip->payload, true);
+        $trip->numbers = json_decode($trip->numbers ?? '{}', true);
+
+        return $trip;
+    }
+
+    public function documents(int $trip): Collection
+    {
+        return DB::table('documents')->where('trip_id', $trip)->orderBy('id')->get();
+    }
+
+    public function proof(int $trip, string $leg, int $id): object
+    {
+        return DB::table('proofs')->where('trip_id', $trip)->where('leg', $leg)->where('id', $id)->firstOrFail();
+    }
+
+    public function number(object $company, array $settings, string $type): string
+    {
+        $date = now($company->timezone);
+        $key = ['company_id' => $company->id, 'region' => $settings['region'], 'type' => $type, 'year' => $date->year];
+        $row = DB::table('sequences')->where($key)->lockForUpdate()->first();
+        $next = max($settings['sequence'], ($row?->last ?? 0) + 1);
+        $this->directory->save('sequences', $key + ['last' => $next], $row?->id);
+        $month = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][$date->month - 1];
+
+        return sprintf('%03d/%s.%s-%s/%s/%d', $next, $settings['prefix'], $type, $settings['region'], $month, $date->year);
+    }
+}
