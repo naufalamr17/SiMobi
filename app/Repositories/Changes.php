@@ -30,10 +30,30 @@ class Changes
             ->select('c.*', 'u.name')->latest('c.id')->get();
     }
 
-    public function reviewers(int $company, int $owner, ?int $employee): Collection
+    public function branches(?int $employee, ?int $trip): array
     {
+        if ($employee) {
+            return [$this->employee($employee)->branch];
+        }
+
+        return DB::table('documents')->where('trip_id', $trip)->distinct()->pluck('branch')->all();
+    }
+
+    public function reviewers(int $company, int $owner, ?int $employee, ?int $trip): Collection
+    {
+        $branches = $this->branches($employee, $trip);
+
         return DB::table('memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->where('m.company_id', $company)
-            ->where('u.active', 1)->where('m.active', 1)->whereJsonContains('m.permissions', 'admin')->where('m.user_id', '<>', $owner)
-            ->when($employee, fn ($q) => $q->where(fn ($sub) => $sub->whereNull('employee_id')->orWhere('employee_id','<>',$employee)))->pluck('user_id');
+            ->where(function ($scope) use ($branches): void {
+                $scope->whereJsonContains('m.branches', '*');
+                if ($branches) {
+                    $scope->orWhere(function ($assigned) use ($branches): void {
+                        foreach ($branches as $branch) {
+                            $assigned->whereJsonContains('m.branches', $branch);
+                        }
+                    });
+                }
+            })->where('u.active', 1)->where('m.active', 1)->whereJsonContains('m.permissions', 'admin')->where('m.user_id', '<>', $owner)
+            ->when($employee, fn ($q) => $q->where(fn ($sub) => $sub->whereNull('employee_id')->orWhere('employee_id', '<>', $employee)))->pluck('user_id');
     }
 }

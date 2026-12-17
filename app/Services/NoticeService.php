@@ -34,7 +34,7 @@ class NoticeService
     public function review(object $company, int $id): void
     {
         $item = $this->changes->find($id);
-        $reviewers = $this->changes->reviewers($company->id, $item->user_id, $item->employee_id);
+        $reviewers = $this->changes->reviewers($company->id, $item->user_id, $item->employee_id, $item->trip_id);
         foreach ($reviewers as $user) {
             $this->outbox->add($company->id, $user, 'Data change review', (string) $id, 'changes.review', ['company' => $company->id]);
         }
@@ -103,7 +103,7 @@ class NoticeService
         if ($route === 'tasks.index' && ! $this->queue->filtered($this->queue->visible($user, collect([$scope])), $payload['parameters'])->whereIn('d.status', ['pending', 'awaiting_ticket'])->exists()) {
             return null;
         }
-        if ($route === 'changes.review' && ! in_array('admin',$scope->permissions,true)) {
+        if ($route === 'changes.review' && ! in_array('admin', $scope->permissions, true)) {
             return null;
         }
 

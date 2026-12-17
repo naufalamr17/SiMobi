@@ -13,7 +13,17 @@ class Trips
 
     public function mine(User $user, Collection $companies): LengthAwarePaginator
     {
-        return DB::table('trips')->where('user_id', $user->id)->whereIn('company_id', $companies->keys())->latest('id')->paginate(15);
+        return DB::table('trips')->where('user_id', $user->id)->where(function ($visible) use ($companies): void {
+            $visible->whereRaw('1=0');
+            foreach ($companies as $company) {
+                $visible->orWhere(function ($scope) use ($company): void {
+                    $scope->where('company_id', $company->id);
+                    if (! in_array('*', $company->branches, true)) {
+                        $scope->whereNotExists(fn ($query) => $query->from('documents')->whereColumn('trip_id', 'trips.id')->whereNotIn('branch', $company->branches));
+                    }
+                });
+            }
+        })->latest('id')->paginate(15);
     }
 
     public function get(int $id, bool $lock = false): object

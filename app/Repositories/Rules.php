@@ -16,8 +16,9 @@ class Rules
 
     public function openWork(int $company): bool
     {
-        return DB::table('documents')->join('trips', 'trips.id', '=', 'documents.trip_id')->where('trips.company_id', $company)
-            ->whereIn('documents.status', ['pending', 'awaiting_ticket', 'issued'])->exists();
+        return DB::table('change_requests')->where('company_id', $company)->whereIn('status', ['pending', 'fulfillment'])->exists()
+            || DB::table('documents')->join('trips', 'trips.id', '=', 'documents.trip_id')->where('trips.company_id', $company)
+                ->whereIn('documents.status', ['pending', 'awaiting_ticket', 'issued'])->exists();
     }
 
     public function current(object $company): ?object
