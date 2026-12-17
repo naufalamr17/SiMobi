@@ -42,7 +42,10 @@ class TripService
     {
         $trip = $this->trips->get($id, $lock);
         abort_unless($trip->user_id === $user->id, 403);
-        $this->policy->require($user, $trip->company_id, 'submit');
+        $company = $this->policy->require($user, $trip->company_id, 'submit');
+        if (! in_array('*', $company->branches, true) && $trip->status !== 'draft') {
+            abort_if($this->trips->documents($id)->whereNotIn('branch', $company->branches)->isNotEmpty(), 403);
+        }
 
         return $trip;
     }

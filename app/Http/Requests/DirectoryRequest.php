@@ -2,11 +2,22 @@
 
 namespace App\Http\Requests;
 
+use App\Policies\CompanyPolicy;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class DirectoryRequest extends FormRequest
 {
+    public function authorize(CompanyPolicy $policy): bool
+    {
+        if (! $this->route('company')) {
+            return (bool) $this->user()->can_create_company;
+        }
+        $policy->require($this->user(), (int) $this->route('company'), $this->routeIs('companies.*') ? 'admin' : 'maintain');
+
+        return true;
+    }
+
     public function rules(): array
     {
         $base = ['name' => 'required|string|max:120'];

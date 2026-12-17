@@ -26,7 +26,9 @@ class ChangeService
                 return $this->eligible($user, $item, $scopes[$item->company_id]);
             }
 
-            return $this->policy->allows($scopes[$item->company_id], 'submit');
+            $scope = $scopes[$item->company_id];
+
+            return $this->policy->allows($scope, 'submit') && (! $item->employee_id || $scope->employee_id === $item->employee_id) && $this->inScope($scope, $item->employee_id, $item->trip_id);
         })->each(function (object $item): void {
             $item->original = decrypt($item->original);
             $item->proposed = decrypt($item->proposed);
@@ -44,8 +46,16 @@ class ChangeService
             return false;
         }
 
-        return $item->status === 'fulfillment' ? $this->policy->allows($company, 'issue') :
-            $this->changes->reviewers($company->id, $item->user_id, $item->employee_id)->contains($user->id);
+        if ($item->status === 'fulfillment') {
+            return $this->policy->allows($company, 'issue') && $this->inScope($company, $item->employee_id, $item->trip_id);
+        }
+
+        return $this->changes->reviewers($company->id, $item->user_id, $item->employee_id, $item->trip_id)->contains($user->id);
+    }
+
+    private function inScope(object $company, ?int $employee, ?int $trip): bool
+    {
+        return in_array('*', $company->branches, true) || ! array_diff($this->changes->branches($employee, $trip), $company->branches);
     }
 
     public function profiles(User $user): array
@@ -69,6 +79,7 @@ class ChangeService
             $source = $employee ? $this->changes->employee($id, true) : $this->trips->get($id, true);
             $scope = $this->policy->require($user, $source->company_id, 'submit');
             abort_unless($employee ? $scope->employee_id === $id : ($source->user_id === $user->id && $source->status === 'submitted'), 403);
+            abort_unless($this->inScope($scope, $employee ? $id : null, $employee ? null : $id), 403);
             $current = $employee ? (array) $source : $source->payload;
             $proposed = $data['proposed'];
             if (isset($proposed['people'])) {
@@ -101,7 +112,7 @@ class ChangeService
                 $previous = $this->changes->find($data['previous']);
                 abort_unless($previous->user_id === $user->id && $id === $previous->$column && in_array($previous->status, ['rejected', 'needs_revision'], true), 403);
             }
-            $missing = $this->changes->reviewers($scope->id, $user->id, $employee ? $id : null)->isEmpty();
+            $missing = $this->changes->reviewers($scope->id, $user->id, $employee ? $id : null, $employee ? null : $id)->isEmpty();
             $key = $this->directory->save('change_requests', [
                 $column => $id, 'company_id' => $scope->id, 'user_id' => $user->id, 'reason' => $data['reason'], 'revision' => $source->revision,
                 'original' => encrypt(array_intersect_key($current, $proposed)), 'proposed' => encrypt($proposed), 'unassigned' => $missing, 'previous' => $data['previous'] ?? null,
@@ -162,7 +173,7 @@ class ChangeService
         $source = $item->employee_id ? $this->changes->employee($item->employee_id, true) : $this->trips->get($item->trip_id, true);
         $owner = User::findOrFail($item->user_id);
         $company = $this->directory->memberships($owner)->get($item->company_id);
-        if (! $company || ! $this->policy->allows($company, 'submit') || $source->revision !== $item->revision || ($item->employee_id ? $company->employee_id !== $source->id : $source->user_id !== $owner->id)) {
+        if (! $company || ! $this->inScope($company, $item->employee_id, $item->trip_id) || ! $this->policy->allows($company, 'submit') || $source->revision !== $item->revision || ($item->employee_id ? $company->employee_id !== $source->id : $source->user_id !== $owner->id)) {
             return 'needs_revision';
         }
         if ($decision === 'reject') {

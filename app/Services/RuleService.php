@@ -38,11 +38,14 @@ class RuleService
             }
             $seen = [];
             foreach ($data['rates'] as $rate) {
-                $key = json_encode([$rate['grade'], $rate['branch'], $rate['poh']]);
-                if (isset($seen[$key])) {
-                    throw ValidationException::withMessages(['rates' => 'Duplicate grade, branch and POH.']);
+                foreach ($seen[$rate['grade']] ?? [] as $previous) {
+                    $sameBranch = $rate['branch'] === $previous['branch'] || in_array('*', [$rate['branch'], $previous['branch']], true);
+                    $samePoh = $rate['poh'] === $previous['poh'] || in_array('*', [$rate['poh'], $previous['poh']], true);
+                    if ($sameBranch && $samePoh) {
+                        throw ValidationException::withMessages(['rates' => 'Overlapping rates for the same grade, branch and POH.']);
+                    }
                 }
-                $seen[$key] = true;
+                $seen[$rate['grade']][] = $rate;
             }
             $existing = $versions->firstWhere('published', 1);
             if ($existing && $existing->settings['prefix'] !== $data['prefix']) {
