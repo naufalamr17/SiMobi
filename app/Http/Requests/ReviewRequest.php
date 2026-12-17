@@ -8,6 +8,6 @@ class ReviewRequest extends FormRequest
 {
     public function rules(): array
     {
-        return ['decision' => 'required|in:approve,reject,withdraw,fulfill', 'reason' => 'required_if:decision,reject,fulfill|nullable|string|max:1000'];
+        return ['decision' => $this->routeIs('reviewChange') ? 'required|in:approve,reject' : 'required|in:approve,reject,withdraw,fulfill', 'reason' => 'required_if:decision,reject,fulfill|nullable|string|max:1000'];
     }
 }
