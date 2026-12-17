@@ -2,84 +2,31 @@
 
 use App\Models\User;
 
-test('profile page is displayed', function () {
+test('profile displays provisioned identity', function (): void {
     $user = User::factory()->create();
-
-    $response = $this
-        ->actingAs($user)
-        ->get('/profile');
-
-    $response->assertOk();
+    $this->actingAs($user)->get('/profile')->assertOk()->assertSee($user->email);
 });
 
-test('profile information can be updated', function () {
+test('staff cannot edit account identity directly', function (): void {
     $user = User::factory()->create();
-
-    $response = $this
-        ->actingAs($user)
-        ->patch('/profile', [
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
-
-    $response
-        ->assertSessionHasNoErrors()
-        ->assertRedirect('/profile');
-
-    $user->refresh();
-
-    $this->assertSame('Test User', $user->name);
-    $this->assertSame('test@example.com', $user->email);
-    $this->assertNull($user->email_verified_at);
+    $this->actingAs($user)->patch('/profile', ['name' => 'Changed', 'email' => 'test@example.org'])->assertStatus(405);
+    expect($user->fresh()->email)->toBe($user->email);
 });
 
-test('email verification status is unchanged when the email address is unchanged', function () {
+test('verified email stays bound to the account', function (): void {
     $user = User::factory()->create();
-
-    $response = $this
-        ->actingAs($user)
-        ->patch('/profile', [
-            'name' => 'Test User',
-            'email' => $user->email,
-        ]);
-
-    $response
-        ->assertSessionHasNoErrors()
-        ->assertRedirect('/profile');
-
-    $this->assertNotNull($user->refresh()->email_verified_at);
+    $this->actingAs($user)->patch('/profile', ['email' => $user->email])->assertStatus(405);
+    expect($user->fresh()->email_verified_at)->not->toBeNull();
 });
 
-test('user can delete their account', function () {
+test('staff cannot erase accounts with a valid password', function (): void {
     $user = User::factory()->create();
-
-    $response = $this
-        ->actingAs($user)
-        ->delete('/profile', [
-            'password' => 'password',
-        ]);
-
-    $response
-        ->assertSessionHasNoErrors()
-        ->assertRedirect('/');
-
-    $this->assertGuest();
-    $this->assertNull($user->fresh());
+    $this->actingAs($user)->delete('/profile', ['password' => 'password'])->assertStatus(405);
+    $this->assertModelExists($user);
 });
 
-test('correct password must be provided to delete account', function () {
+test('staff cannot erase accounts with an invalid password', function (): void {
     $user = User::factory()->create();
-
-    $response = $this
-        ->actingAs($user)
-        ->from('/profile')
-        ->delete('/profile', [
-            'password' => 'wrong-password',
-        ]);
-
-    $response
-        ->assertSessionHasErrorsIn('userDeletion', 'password')
-        ->assertRedirect('/profile');
-
-    $this->assertNotNull($user->fresh());
+    $this->actingAs($user)->delete('/profile', ['password' => 'wrong'])->assertStatus(405);
+    $this->assertModelExists($user);
 });

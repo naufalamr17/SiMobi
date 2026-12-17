@@ -1,0 +1,78 @@
+<?php
+
+namespace App\Repositories;
+
+use App\Models\User;
+use Closure;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+class Directory
+{
+    public function transaction(Closure $operation): mixed
+    {
+        return DB::transaction($operation, 3);
+    }
+
+    public function memberships(User $user): Collection
+    {
+        if (! $user->active) {
+            return collect();
+        }
+
+        return DB::table('memberships as m')->join('companies as c', 'm.company_id', '=', 'c.id')
+            ->leftJoin('employees as e', 'm.employee_id', '=', 'e.id')
+            ->where('m.user_id', $user->id)->where('m.active', true)
+            ->select('c.*', 'm.permissions', 'm.branches', 'm.employee_id', 'e.active as linked', 'e.branch as home', 'e.nik')
+            ->orderBy('c.code')->get()->keyBy('id')->each(function (object $company): void {
+                $company->permissions = json_decode($company->permissions, true);
+                $company->branches = json_decode($company->branches, true);
+            });
+    }
+
+    public function employees(object $company): Builder
+    {
+        return DB::table('employees')->where('company_id', $company->id)
+            ->when(! in_array('*', $company->branches, true), fn (Builder $query) => $query->whereIn('branch', $company->branches));
+    }
+
+    public function company(int $id): object
+    {
+        return DB::table('companies')->where('id', $id)->lockForUpdate()->firstOrFail();
+    }
+
+    public function save(string $table, array $data, ?int $id = null): int
+    {
+        $data['updated_at'] = now();
+        if ($id) {
+            DB::table($table)->where('id', $id)->update($data);
+
+            return $id;
+        }
+
+        return DB::table($table)->insertGetId($data + ['created_at' => now()]);
+    }
+
+    public function audit(int $company, User $user, string $event, array $details): void
+    {
+        $this->save('audits', ['company_id' => $company, 'user_id' => $user->id, 'event' => $event, 'details' => encrypt($details)]);
+    }
+
+    public function account(string $identity): ?User
+    {
+        return User::where('active', true)->where('microsoft_identity', $identity)->first();
+    }
+
+    public function provision(User $user, object $company, ?int $employee, array $permissions, array $branches, bool $active): void
+    {
+        $existing = DB::table('memberships')->where('company_id', $company->id)->where('user_id', $user->id)->first();
+        $this->save('memberships', [
+            'company_id' => $company->id, 'user_id' => $user->id, 'employee_id' => $employee, 'active' => $active,
+            'permissions' => json_encode($permissions), 'branches' => json_encode($branches),
+        ], $existing?->id);
+        $this->audit($company->id, $user, 'membership.provisioned', [
+            'operator' => get_current_user(), 'before' => $existing, 'permissions' => $permissions, 'branches' => $branches, 'active' => $active,
+        ]);
+    }
+}

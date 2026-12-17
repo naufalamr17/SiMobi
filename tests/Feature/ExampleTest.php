@@ -1,7 +1,7 @@
 <?php
 
-it('returns a successful response', function () {
+it('opens staff sign in', function () {
     $response = $this->get('/');
 
-    $response->assertStatus(200);
+    $response->assertRedirect('/login');
 });

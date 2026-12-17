@@ -1,30 +1,19 @@
-<!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
-    <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta name="csrf-token" content="{{ csrf_token() }}">
-
-        <title>{{ config('app.name', 'Laravel') }}</title>
-
-        <!-- Fonts -->
-        <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
-
-        <!-- Scripts -->
-        @vite(['resources/css/app.css', 'resources/js/app.js'])
-    </head>
-    <body class="font-sans text-gray-900 antialiased">
-        <div class="min-h-screen flex flex-col sm:justify-center items-center pt-6 sm:pt-0 bg-gray-100 dark:bg-gray-900">
-            <div>
-                <a href="/">
-                    <x-application-logo class="w-20 h-20 fill-current text-gray-500" />
-                </a>
-            </div>
-
-            <div class="w-full sm:max-w-md mt-6 px-6 py-4 bg-white dark:bg-gray-800 shadow-md overflow-hidden sm:rounded-lg">
-                {{ $slot }}
-            </div>
-        </div>
-    </body>
-</html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SiMobi · Staff access</title>
+@vite(['resources/css/app.css','resources/js/app.js'])
+</head>
+<body class="grid lg:grid-cols-2 min-h-screen">
+<section class="sky text-white p-7 sm:p-14 flex flex-col justify-between">
+    <div class="brand"><b>✈︎</b> SiMobi</div>
+    <div class="hidden lg:block">
+        <div class="text-emerald-200 font-semibold text-sm tracking-widest uppercase">Corporate travel</div>
+        <div class="text-6xl font-semibold tracking-tight leading-tight mt-5">System for<br>Integrated<br>Mobility<span class="text-emerald-300">.</span></div>
+    </div>
+    <div class="hidden lg:flex items-center gap-4 text-sm tracking-widest">MLP <div class="border-t border-dashed border-white/50 w-24"></div> KES</div>
+</section>
+<main class="w-full max-w-md mx-auto px-6 py-10 self-center">{{ $slot }}</main>
+</body></html>

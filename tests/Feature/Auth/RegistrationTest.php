@@ -1,19 +1,11 @@
 <?php
 
-test('registration screen can be rendered', function () {
-    $response = $this->get('/register');
-
-    $response->assertStatus(200);
+test('public registration screen is closed', function (): void {
+    $this->get('/register')->assertNotFound();
 });
 
-test('new users can register', function () {
-    $response = $this->post('/register', [
-        'name' => 'Test User',
-        'email' => 'test@example.com',
-        'password' => 'password',
-        'password_confirmation' => 'password',
-    ]);
-
-    $this->assertAuthenticated();
-    $response->assertRedirect(route('dashboard', absolute: false));
+test('public users cannot provision accounts', function (): void {
+    $this->post('/register', ['email' => 'test@example.com'])->assertNotFound();
+    $this->assertGuest();
+    $this->assertDatabaseCount('users', 0);
 });
