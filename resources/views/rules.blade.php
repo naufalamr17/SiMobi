@@ -124,6 +124,22 @@
     @foreach($versions as $version)
         <details class="card"><summary>#{{ $version->id }} · {{ $version->effective }} · {{ $version->published?'Published':'Draft' }}</summary>
             <p>{{ $version->settings['reason'] }}</p>
+            @if(isset($templates[$version->id]))
+                <p class="tag">Templates locked · {{ $templates[$version->id]->reference }}</p>
+            @elseif($version->published && in_array('override',$company->permissions) && in_array('*',$company->branches))
+                <form method="post" class="my-4" action="{{ route('rules.templates',[$company->id,$version->id]) }}" enctype="multipart/form-data">
+                    @csrf
+                    <h3>Release approved templates · {{ $company->code }} #{{ $version->id }}</h3>
+                    <p>These files will be locked to this version. Final copies require the last approval.</p>
+                    <div class="fields">
+                        <label>STPD Word<input type="file" name="stpd" accept=".docx" required></label>
+                        <label>FPD Excel<input type="file" name="fpd" accept=".xlsx" required></label>
+                        <label>Approval reference<input name="reference" required maxlength="200"></label>
+                    </div>
+                    <label><input type="checkbox" name="approved" value="1" required> HR and Finance approved both layouts for this company</label>
+                    <button class="secondary mt-3">Lock templates</button>
+                </form>
+            @endif
             @foreach($version->settings['matrix']??[] as $rule)
                 <p>Rule {{ $loop->iteration }} · {{ $rule['process'] }} · {{ implode(' → ',array_column($rule['stages'],'reviewer')) }}</p>
             @endforeach

@@ -48,6 +48,7 @@ Route::middleware('auth')->group(function (): void {
     Route::put('/trips/{trip}', [TripController::class, 'save'])->name('trips.save');
     Route::post('/trips/{trip}/proof', [TripController::class, 'upload'])->name('trips.upload');
     Route::post('/trips/{trip}/submit', [TripController::class, 'submit'])->name('trips.submit');
+    Route::post('/companies/{company}/rules/{version}/templates', [DocumentController::class, 'release'])->whereNumber('version')->name('rules.templates');
     Route::get('/companies/{company}/rules', [RuleController::class, 'index'])->name('rules.index');
     Route::post('/companies/{company}/rules', [RuleController::class, 'store'])->name('rules.store');
     Route::post('/companies/{company}/rules/delegate/{document}', [RuleController::class, 'delegate'])->name('rules.delegate');
