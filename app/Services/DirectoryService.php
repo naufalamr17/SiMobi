@@ -2,11 +2,15 @@
 
 namespace App\Services;
 
+use App\Http\Requests\DirectoryRequest;
 use App\Models\User;
 use App\Policies\CompanyPolicy;
 use App\Repositories\Directory;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DirectoryService
 {
@@ -79,6 +83,61 @@ class DirectoryService
             $this->directory->provision($account, $company, $employee->id, $permissions, $branches, (bool) $data['active']);
             $this->directory->audit($id, $actor, 'staff.access', ['user_id' => $account->id, 'reason' => $data['reason'], 'permissions' => $permissions, 'active' => $data['active']]);
         });
+    }
+
+    public const COLUMNS = ['nik', 'name', 'branch', 'position', 'organization', 'grade', 'phone', 'poh', 'accommodation'];
+
+    public function batch(User $actor, int $id, UploadedFile $file): int
+    {
+        return $this->directory->transaction(function () use ($actor, $id, $file): int {
+            $this->directory->company($id);
+            $scope = $this->directory->memberships($actor)->get($id);
+            $bootstrap = $scope && $this->policy->allows($scope, 'admin') && in_array('*', $scope->branches, true) && ! $this->directory->employees($scope)->exists();
+            if (! $bootstrap) {
+                $this->policy->require($actor, $id, 'maintain');
+            }
+            $stream = $file->openFile('r');
+            $stream->setCsvControl(',', '"', '');
+            $headers = $stream->fgetcsv();
+            if ($headers !== self::COLUMNS) {
+                throw ValidationException::withMessages(['file' => 'Expected CSV columns: '.implode(',', self::COLUMNS)]);
+            }
+            $count = 0;
+            while (! $stream->eof()) {
+                $row = $stream->fgetcsv();
+                if (! $row || $row === [null]) {
+                    continue;
+                }
+                $line = $count + 2;
+                if (count($row) !== count(self::COLUMNS)) {
+                    throw ValidationException::withMessages(['file' => "Row $line has the wrong column count."]);
+                }
+                $values = array_combine(self::COLUMNS, array_map('trim', $row));
+                $validator = Validator::make($values, DirectoryRequest::employeeRules($id));
+                if ($validator->fails()) {
+                    throw ValidationException::withMessages(['file' => "Row $line · ".$validator->errors()->first()]);
+                }
+                abort_unless($bootstrap || $this->policy->allows($scope, 'maintain', $values['branch']), 403);
+                $values['phone'] = self::phone($values['phone']);
+                $this->directory->save('employees', $values + ['company_id' => $id]);
+                $count++;
+            }
+            $this->directory->audit($id, $actor, 'employees.import', compact('count'));
+
+            return $count;
+        });
+    }
+
+    public function export(User $user, int $id, string $search): StreamedResponse
+    {
+        $company = $this->policy->require($user, $id, 'maintain');
+        abort_unless($this->policy->allows($company, 'export'), 403);
+        $fields = [...self::COLUMNS, 'active'];
+        $employees = $this->directory->employees($company)->whereAny(['name', 'nik', 'branch'], 'like', "%$search%")->orderBy('name')->orderBy('id')->get($fields);
+        $rows = $employees->map(fn (object $row) => [$company->code, ...array_values((array) $row)]);
+        $this->directory->audit($id, $user, 'employees.export', compact('search'));
+
+        return app(ReportService::class)->spreadsheet(['company', ...$fields], $rows, "$company->code-employees");
     }
 
     public function employees(User $user, int $id, string $search): array

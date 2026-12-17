@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\DirectoryRequest;
+use App\Http\Requests\EmployeeBatchRequest;
 use App\Http\Requests\MembershipRequest;
 use App\Services\DirectoryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** CORP-01, EMP-01 */
 class DirectoryController extends Controller
@@ -36,6 +38,18 @@ class DirectoryController extends Controller
         $this->service->grant($request->user(), $company, $request->validated());
 
         return back()->with('notice', 'Company access updated.');
+    }
+
+    public function batch(EmployeeBatchRequest $request, int $company): RedirectResponse
+    {
+        $count = $this->service->batch($request->user(), $company, $request->validated('file'));
+
+        return back()->with('notice', "$count employees added.");
+    }
+
+    public function export(Request $request, int $company): StreamedResponse
+    {
+        return $this->service->export($request->user(), $company, $request->string('q'));
     }
 
     public function employees(Request $request, int $company): View
