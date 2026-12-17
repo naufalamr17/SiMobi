@@ -7,6 +7,11 @@ use Illuminate\Support\Facades\DB;
 
 class Rules
 {
+    public function templates(int $company): Collection
+    {
+        return DB::table('document_templates as d')->join('travel_rules as r', 'd.travel_rule_id', '=', 'r.id')->where('r.company_id', $company)->get(['d.*'])->keyBy('travel_rule_id');
+    }
+
     public function versions(int $company): Collection
     {
         return DB::table('travel_rules')->where('company_id', $company)->orderByDesc('effective')->orderByDesc('id')->get()->each(function (object $version): void {

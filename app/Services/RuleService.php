@@ -44,7 +44,9 @@ class RuleService
             }
         }
 
-        return compact('company', 'versions', 'approvers', 'pending', 'examples');
+        $templates = $this->rules->templates($company->id);
+
+        return compact('company', 'versions', 'approvers', 'pending', 'examples', 'templates');
     }
 
     private function substitute(object $document): ?int

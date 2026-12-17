@@ -92,7 +92,7 @@ class WorkQueue
     public function history(int $id): Collection
     {
         return DB::table('decisions')->join('users', 'users.id', '=', 'decisions.user_id')->where('document_id', $id)
-            ->select('decisions.*', 'users.name')->orderBy('decisions.id')->get();
+            ->select('decisions.*', DB::raw('COALESCE(decisions.actor_name, users.name) as name'))->orderBy('decisions.id')->get();
     }
 
     public function lock(int $id): object

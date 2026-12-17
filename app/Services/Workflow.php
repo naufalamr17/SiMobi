@@ -135,7 +135,7 @@ class Workflow
             }
             $this->directory->save('decisions', [
                 'document_id' => $id, 'user_id' => $user->id, 'revision' => $document->revision, 'stage' => $document->stage,
-                'decision' => $decision, 'remarks' => $data['remarks'] ?? null, 'detail' => $data['detail'] ?? null,
+                'decision' => $decision, 'actor_name' => $user->name, 'remarks' => $data['remarks'] ?? null, 'detail' => $data['detail'] ?? null,
             ]);
             $this->directory->audit($document->company_id, $user, 'document.'.$decision, compact('id', 'update'));
 
