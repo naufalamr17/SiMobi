@@ -34,7 +34,23 @@ class Workflow
         $canAct = $this->queue->visible($user, $companies)->where('d.id', $id)->exists();
         $history = $this->queue->history($id);
 
-        return compact('document', 'company', 'snapshot', 'canAct', 'history');
+        $actions = [];
+        if (in_array($document->type, ['Flight', 'Rail'], true)) {
+            $owner = $document->user_id === $user->id && in_array('submit', $company->permissions, true);
+            if ($owner && $document->status === 'rejected' && ! $this->queue->linked($id, 'revision')) {
+                $actions[] = 'revision';
+            }
+            if (in_array($document->status, ['issued', 'complete'], true)) {
+                if ($owner && ! $document->is_return && in_array($document->reason, ['Cuti Roster', 'PerDin'], true) && ! $this->queue->linked($id, 'return')) {
+                    $actions[] = 'return';
+                }
+                if ($document->type === 'Flight' && in_array('issue', $company->permissions, true)) {
+                    $actions[] = 'replacement';
+                }
+            }
+        }
+
+        return compact('document', 'company', 'snapshot', 'canAct', 'history', 'actions');
     }
 
     public function file(User $user, int $id, string $kind): StreamedResponse

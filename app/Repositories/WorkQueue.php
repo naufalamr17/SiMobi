@@ -12,10 +12,15 @@ class WorkQueue
 {
     public function __construct(private CompanyPolicy $policy) {}
 
+    public function linked(int $id, string $kind): bool
+    {
+        return DB::table('documents')->where('parent_id', $id)->where('link_type', $kind)->exists();
+    }
+
     public function visible(User $user, Collection $companies, bool $tasks = true): Builder
     {
         return DB::table('documents as d')->join('trips as t', 'd.trip_id', '=', 't.id')
-            ->select('d.*', 't.company_id', 't.user_id', 't.reason', 't.numbers', 't.destination', 't.payload', 't.travel_rule_id')
+            ->select('d.*', 't.company_id', 't.user_id', DB::raw('COALESCE(d.ticket_reason,t.reason) as reason'), 't.numbers', 't.destination', 't.payload', 't.travel_rule_id')
             ->where(function (Builder $scope) use ($companies, $tasks, $user): void {
                 $scope->whereRaw('1=0');
                 foreach ($companies as $company) {
@@ -31,6 +36,9 @@ class WorkQueue
                             $eligible->whereRaw('1=0');
                             if (! $tasks && $this->policy->allows($company, 'submit')) {
                                 $eligible->orWhere('t.user_id', $user->id);
+                            }
+                            if (! $tasks && $this->policy->allows($company, 'issue')) {
+                                $eligible->orWhere(fn (Builder $tickets) => $tickets->where('d.type', 'Flight')->whereIn('d.status', ['issued', 'complete', 'replaced']));
                             }
                             if (! $tasks && $this->policy->allows($company, 'reports')) {
                                 $eligible->orWhereRaw('1=1');
@@ -80,6 +88,6 @@ class WorkQueue
 
     public function lock(int $id): object
     {
-        return DB::table('documents')->where('id',$id)->lockForUpdate()->firstOrFail();
+        return DB::table('documents')->where('id', $id)->lockForUpdate()->firstOrFail();
     }
 }
