@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\DecisionRequest;
 use App\Http\Requests\LinkedTicketRequest;
 use App\Http\Requests\TaskFilter;
+use App\Services\ChangeService;
 use App\Services\LinkedTicketService;
 use App\Services\Workflow;
 use Illuminate\Http\RedirectResponse;
@@ -17,9 +18,12 @@ class TaskController extends Controller
 {
     public function __construct(private Workflow $workflow) {}
 
-    public function index(TaskFilter $request): View
+    public function index(TaskFilter $request, ChangeService $changes): View
     {
-        return view('tasks', $this->workflow->index($request->user(), $request->validated(), $request->routeIs('tasks.index')));
+        $data = $this->workflow->index($request->user(), $request->validated(), $request->routeIs('tasks.index'));
+        $data['reviewCount'] = $data['tasks'] && ! array_filter($request->only(['type', 'stage', 'q', 'from', 'to', 'status'])) ? $changes->listing($request->user(), true, $request->integer('company'))['items']->count() : 0;
+
+        return view('tasks', $data);
     }
 
     public function show(Request $request, int $document): View

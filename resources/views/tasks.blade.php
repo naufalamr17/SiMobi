@@ -1,9 +1,13 @@
 <x-app-layout>
     <div class="row justify-between mb-5">
-        <h1 class="mb-0">{{ $tasks?'My Tasks':'Travel records' }} <span class="tag">{{ $rows->total() }}</span></h1>
+        <h1 class="mb-0">{{ $tasks?'My Tasks':'Travel records' }} <span class="tag">{{ $rows->total()+$reviewCount }}</span></h1>
         <a href="{{ route($tasks?'records.index':'tasks.index') }}">{{ $tasks?'All records':'My Tasks' }}</a>
     </div>
-    @if($tasks) <a href="{{ route('changes.review',request()->only('company')) }}">Data changes</a> @endif
+    @if($tasks)
+        <div class="row mb-5">
+            <a class="secondary" href="{{ route('changes.review',request()->only('company')) }}">Data changes @if($reviewCount)<span class="tag">{{ $reviewCount }}</span>@endif</a>
+        </div>
+    @endif
     <form class="card" method="get">
         <div class="fields">
             <label>Company<select name="company"><option value="">All authorized companies</option>
@@ -19,7 +23,9 @@
             @foreach(['from','to'] as $date)<label>{{ ucfirst($date) }}<input type="date" name="{{ $date }}" value="{{ request($date) }}"></label>@endforeach
         </div>
         <div class="row"><button class="btn">Apply filters</button><a href="{{ url()->current() }}">Reset</a>
-            @includeIf('task-export')
+            @if($companies->contains(fn($scope)=>in_array('export',$scope->permissions)))
+                @include('task-export')
+            @endif
         </div>
     </form>
     <section class="card overflow-x-auto">
@@ -36,7 +42,7 @@
                     <td><a href="{{ route('tasks.show',[$row->id]+request()->query()+['records'=>(int)!$tasks]) }}">Open</a></td>
                 </tr>
             @empty
-                <tr><td colspan="7" class="text-center py-8">{{ $tasks?'No assignments match these filters.':'No matching records.' }}</td></tr>
+                <tr><td colspan="7" class="text-center py-8">{{ $tasks?'No travel assignments match these filters.':'No matching records.' }}</td></tr>
             @endforelse
             </tbody>
         </table>
