@@ -26,7 +26,8 @@ class WorkQueue
     public function visible(User $user, Collection $companies, bool $tasks = true): Builder
     {
         return DB::table('documents as d')->join('trips as t', 'd.trip_id', '=', 't.id')
-            ->select('d.*', 't.company_id', 't.user_id', DB::raw('COALESCE(d.ticket_reason,t.reason) as reason'), 't.numbers', 't.destination', 't.payload', 't.travel_rule_id')
+            ->leftJoin('users as reviewer', 'reviewer.id', '=', 'd.assignee')
+            ->select('d.*', 'reviewer.name as reviewer_name', 't.company_id', 't.user_id', DB::raw('COALESCE(d.ticket_reason,t.reason) as reason'), 't.numbers', 't.destination', 't.payload', 't.travel_rule_id')
             ->where(function (Builder $scope) use ($companies, $tasks, $user): void {
                 $scope->whereRaw('1=0');
                 foreach ($companies as $company) {
