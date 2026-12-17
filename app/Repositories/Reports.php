@@ -13,7 +13,7 @@ class Reports
             ->where('t.company_id', $company->id)->whereYear('d.departure', $year)
             ->when(! in_array('*', $company->branches, true), fn ($q) => $q->whereIn('d.branch', $company->branches))
             ->whereIn('d.type', ['Flight', 'Rail', 'FPD', 'Roster'])
-            ->select('d.*', 't.reason')->orderBy('d.departure')->get();
+            ->select('d.*', DB::raw('COALESCE(d.ticket_reason,t.reason) as reason'))->orderBy('d.departure')->get();
     }
 
     public function budgets(int $company, int $year): Collection
