@@ -53,10 +53,11 @@ class Workflow
         return Storage::disk('local')->download($path, "$company->code-$kind-$id.".pathinfo($path, PATHINFO_EXTENSION));
     }
 
-    public function decide(User $user, int $id, array $data): array
+    public function decide(User $user, int $id, array $data, bool $ticketOnly = false): array
     {
-        return $this->directory->transaction(function () use ($user, $id, $data): array {
+        return $this->directory->transaction(function () use ($user, $id, $data, $ticketOnly): array {
             $current = $this->queue->lock($id);
+            abort_if($ticketOnly && ! in_array($current->type, ['Flight', 'Rail'], true), 404);
             $companies = $this->directory->memberships($user);
             $trip = $this->trips->get($current->trip_id);
             abort_unless($companies->has($trip->company_id), 403);
@@ -92,7 +93,7 @@ class Workflow
                 'document_id' => $id, 'user_id' => $user->id, 'revision' => $document->revision, 'stage' => $document->stage,
                 'decision' => $decision, 'remarks' => $data['remarks'] ?? null, 'detail' => $data['detail'] ?? null,
             ]);
-            $this->directory->audit($document->company_id, $user, 'document.'.$decision, compact('id','update'));
+            $this->directory->audit($document->company_id, $user, 'document.'.$decision, compact('id', 'update'));
 
             return ['id' => $id, 'decision' => $decision, 'status' => $update['status'], 'revision' => $update['revision']];
         });
