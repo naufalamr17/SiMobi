@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\User;
 use App\Policies\CompanyPolicy;
 use App\Repositories\Directory;
+use App\Repositories\Roster;
 use App\Repositories\Rules;
 use App\Repositories\Trips;
 use App\Repositories\WorkQueue;
@@ -64,6 +65,7 @@ class LinkedTicketService
                 'ticket_reason' => $reason, 'is_return' => $original->is_return || $kind === 'return', 'link_reason' => $data['reason'],
             ]);
             if ($replacement) {
+                app(Roster::class)->transfer($original, $new);
                 $this->directory->save('documents', ['status' => 'replaced', 'revision' => $original->revision + 1], $id);
             }
             $this->directory->save('trips', ['revision' => $trip->revision + 1, 'planned' => $trip->planned + $data['quote'] - ($kind === 'return' ? 0 : $original->amount)], $trip->id);

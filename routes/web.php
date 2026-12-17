@@ -20,6 +20,8 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/tasks/export', [ReportController::class, 'export'])->name('tasks.export');
     Route::get('/records/export', [ReportController::class, 'export'])->name('records.export');
     Route::get('/companies/{company}/roster', [RosterController::class, 'index'])->name('roster.index');
+    Route::get('/companies/{company}/roster/export', [RosterController::class, 'export'])->name('roster.export');
+    Route::post('/companies/{company}/roster/cost', [RosterController::class, 'store'])->name('roster.cost');
     Route::post('/companies/{company}/roster/preview', [RosterController::class, 'preview'])->name('roster.preview');
     Route::post('/companies/{company}/roster/import', [RosterController::class, 'store'])->name('roster.import');
     Route::post('/companies/{company}/roster/match', [RosterController::class, 'store'])->name('roster.match');

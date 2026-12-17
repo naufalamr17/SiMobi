@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\RosterRequest;
+use App\Services\ReportService;
 use App\Services\RosterService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** ROS-01–02 */
 class RosterController extends Controller
@@ -15,6 +17,11 @@ class RosterController extends Controller
     public function index(RosterRequest $request, int $company): View
     {
         return view('roster', $this->service->index($request->user(), $company, $request->validated()));
+    }
+
+    public function export(RosterRequest $request, int $company, ReportService $reports): StreamedResponse
+    {
+        return $this->service->export($request->user(), $company, $request->validated(), $reports);
     }
 
     public function preview(RosterRequest $request, int $company): View
