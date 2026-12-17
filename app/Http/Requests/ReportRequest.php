@@ -11,7 +11,7 @@ class ReportRequest extends FormRequest
     public function rules(): array
     {
         if ($this->isMethod('get')) {
-            return ['period' => 'nullable|date_format:Y-m'];
+            return ['period' => 'nullable|date_format:Y-m', 'combined' => 'sometimes|boolean'];
         }
 
         return ['period' => 'required|date_format:Y-m', 'category' => ['required', Rule::in(ReportService::CATEGORIES)],

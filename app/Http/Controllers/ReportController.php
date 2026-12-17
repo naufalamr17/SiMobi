@@ -16,7 +16,12 @@ class ReportController extends Controller
 
     public function index(ReportRequest $request, int $company): View
     {
-        return view('reports', $this->service->summary($request->user(), $company, $request->validated()));
+        return view('reports', $this->service->dashboard($request->user(), $company, $request->validated()));
+    }
+
+    public function financialExport(ReportRequest $request, int $company): StreamedResponse
+    {
+        return $this->service->financialExport($request->user(), $company, $request->validated());
     }
 
     public function budget(ReportRequest $request, int $company): RedirectResponse

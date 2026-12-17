@@ -10,7 +10,7 @@ class Reports
     public function rows(object $company, int $year): Collection
     {
         return DB::table('documents as d')->join('trips as t', 'd.trip_id', '=', 't.id')
-            ->where('t.company_id', $company->id)->whereYear('d.departure', $year)
+            ->where('t.company_id', $company->id)->where(fn ($date) => $date->whereYear('d.departure', $year)->orWhere('d.actual->depart', 'like', $year.'-%')->orWhere('d.actual->start', 'like', $year.'-%'))
             ->when(! in_array('*', $company->branches, true), fn ($q) => $q->whereIn('d.branch', $company->branches))
             ->where(function ($billable): void {
                 $billable->whereNull('d.link_type')->orWhere('d.link_type', 'not like', 'correction-%')
