@@ -1,44 +1,107 @@
 <x-app-layout>
-    <div class="kicker">{{ $company->legal_name }}</div>
+    <div class="kicker">{{ $combined?'Combined companies':$company->legal_name }}</div>
     <h1>Reports &amp; RAB</h1>
     <form class="card row">
-        <label>Reporting month<input type="month" name="period" value="{{ $period }}"></label>
-        <button class="secondary">Apply</button>
-        <a href="{{ route('records.index',['company'=>$company->id,'from'=>$year.'-01-01','to'=>$year.'-12-31']) }}">View source records</a>
+        <label>Reporting month<input type="month" required name="period" value="{{ $period }}"></label>
+        @if($canCombine)
+            <label>Scope<select name="combined">
+                <option value="0">{{ $company->code }}</option>
+                <option value="1" @selected($combined)>All authorized companies</option>
+            </select></label>
+        @endif
+        <button class="btn">Apply</button>
+        @if($canExport)<a class="secondary" href="{{ route('reports.export',[$company->id,'period'=>$period,'combined'=>(int)$combined]) }}">Download financial summary</a>@endif
     </form>
-    @php
-        $monthRows=collect($totals)->filter(fn($row,$key)=>str_starts_with($key,$period));
-        $yearRows=collect($totals)->filter(fn($row,$key)=>substr($key,0,7)<=$period);
-        $quarter=ceil((int)substr($period,5)/3);
-        $quarterRows=collect($totals)->filter(fn($row,$key)=>ceil((int)substr($key,5,2)/3)===$quarter);
-    @endphp
-    <div class="grid sm:grid-cols-3 gap-4">
-        @foreach(['Month'=>$monthRows,'Quarter '.$quarter=>$quarterRows,'Year to month'=>$yearRows] as $label=>$rows)
-            <div class="card">
-                <div class="kicker">{{ $label }} · IDR</div>
-                <h2>{{ number_format($rows->sum('actual')) }}</h2>
-                <small>Budget {{ number_format($rows->sum('budget')) }}</small>
-                <small>{{ $rows->sum('missing') }} missing prices</small>
+    @if($combined)
+        <section class="card overflow-x-auto">
+            <h2>{{ $period }} · Company subtotals</h2>
+            <table><thead><tr><th>Company</th><th>Flights</th><th>Rail</th><th>Missing prices</th><th>Budget IDR</th><th>Actual IDR</th></tr></thead>
+                <tbody>
+                @foreach($sections as $section)
+                    <tr><td>{{ $section['company']->code }}</td>
+                        @foreach(['flight','rail','missing','budget','actual'] as $metric)<td>{{ number_format(collect($section['windows']['Month'])->sum($metric)) }}</td>@endforeach
+                    </tr>
+                @endforeach
+                <tr class="font-semibold"><td>Total</td>
+                @foreach(['flight','rail','missing','budget','actual'] as $metric)<td>{{ number_format($sections->flatMap(fn($section)=>$section['windows']['Month'])->sum($metric)) }}</td>@endforeach
+                </tr></tbody>
+            </table>
+        </section>
+    @endif
+    @foreach($sections as $section)
+        @php
+            $scope=$section['company'];
+            $plans=$section['plans'];
+            $shares=collect($section['shares']);
+        @endphp
+        <div class="row justify-between mt-8">
+            <h2>{{ $scope->legal_name }}</h2>
+            <span class="tag">{{ in_array('*',$scope->branches)?'All branches':implode(', ',$scope->branches) }} · {{ $section['today'] }}</span>
+        </div>
+        <div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            @foreach($section['windows'] as $label=>$values)
+                @php($rows=collect($values))
+                <div class="card">
+                    <div class="kicker">{{ $label }} · Actual IDR</div>
+                    <h2>{{ number_format($rows->sum('actual')) }}</h2>
+                    <p>Budget {{ in_array('*',$scope->branches)?number_format($rows->sum('budget')):'Company scope only' }}</p>
+                    <small>{{ $rows->sum('flight')+$rows->sum('rail') }} active tickets @if(in_array('*',$scope->branches)) · {{ $rows->sum('count') }} planned @endif</small>
+                    <p>{{ $rows->sum('missing') }} missing prices</p>
+                </div>
+            @endforeach
+        </div>
+        <div class="grid xl:grid-cols-2 gap-4">
+            <section class="card">
+                <h2>Staff and roster · {{ $period }}</h2>
+                <div class="row my-3">@forelse($section['staff'] as $row)<span class="tag">{{ $row->branch }} · {{ $row->total }}</span>@empty<p>No employees in scope.</p>@endforelse</div>
+                <p>{{ $plans->count() }} roster plans · {{ $plans->whereNotNull('document_id')->count() }} matched</p>
+                <p>Planned IDR {{ number_format($plans->sum('total')) }}</p>
+                @if(in_array('maintain',$scope->permissions))<a href="{{ route('roster.index',[$scope->id,'period'=>$period]) }}">Review roster plans</a>@endif
+            </section>
+            <section class="card overflow-x-auto">
+                <h2>Spend to date · IDR</h2>
+                <table><thead><tr><th>Category</th><th>Month</th><th>Share</th><th>Year</th><th>Share</th></tr></thead>
+                    <tbody>
+                    @forelse($shares as $category=>$spend)
+                        <tr><td>{{ $category }}</td>
+                        @foreach(['month','year'] as $window)
+                            <td>{{ number_format($spend[$window]) }}</td>
+                            <td>{{ $shares->sum($window)?number_format(100*$spend[$window]/$shares->sum($window),1).'%':'—' }}</td>
+                        @endforeach</tr>
+                    @empty<tr><td colspan="5">No spend recorded through this month.</td></tr>@endforelse
+                    </tbody>
+                </table>
+            </section>
+        </div>
+        <section class="card">
+            <div class="row justify-between"><h2>{{ $section['year'] }} · Travel and budget</h2>
+                <a href="{{ route('records.index',['company'=>$scope->id,'from'=>$section['year'].'-01-01','to'=>$section['year'].'-12-31']) }}">Scheduled records</a>
             </div>
-        @endforeach
-    </div>
-    <div class="card">
-        <h2>Employees by branch</h2>
-        <div class="row">@forelse($staff as $row)<span class="tag">{{ $row->branch }} · {{ $row->total }}</span>@empty<p>No employees in scope.</p>@endforelse</div>
-    </div>
-    <section class="card overflow-x-auto">
-        <h2>{{ $year }} · Scheduled travel</h2>
-        <table><thead><tr><th>Month &amp; category</th>@foreach(['Flight','Rail','Issued','Canceled','Missing','Hotel plan','Hotel actual','Plan count','Budget','Actual'] as $heading)<th>{{ $heading }}</th>@endforeach</tr></thead>
-            <tbody>
-            @forelse($totals as $key=>$values)
-                <tr><td>{{ $key }}</td>@foreach(['flight','rail','issued','canceled','missing','hotel','hotel_actual','count','budget','actual'] as $key)<td>{{ isset($values[$key])?number_format($values[$key]):'—' }}</td>@endforeach</tr>
-            @empty
-                <tr><td colspan="11">No travel or budget records this year.</td></tr>
-            @endforelse
-            </tbody>
-        </table>
-    </section>
-    @if(in_array('maintain',$company->permissions) && in_array('*',$company->branches))
+            <p>Volume follows scheduled departures. Spending follows actual travel dates where recorded. All amounts in IDR.</p>
+            @foreach($section['months'] as $month=>$categories)
+                @php($volume=collect($categories))
+                <details class="mt-3 border-t border-slate-200 dark:border-slate-700 pt-3" @if($month===$period) open @endif>
+                    <summary>{{ $month }} · {{ $volume->sum('flight') }} flights · {{ $volume->sum('rail') }} rail · IDR {{ number_format($volume->sum('actual')) }}</summary>
+                    @if($categories)
+                    <div class="overflow-x-auto">
+                        <table><thead><tr><th>Category</th>@foreach(App\Services\ReportService::HEADINGS as $heading)<th>{{ $heading }}</th>@endforeach<th>Records</th></tr></thead>
+                        <tbody>
+                        @foreach($categories as $category=>$values)
+                            <tr><td>{{ $category }}</td>
+                            @foreach(App\Services\ReportService::metrics($values) as $metric=>$value)
+                                <td>{{ in_array($metric,['count','budget']) && !in_array('*',$scope->branches)?'—':number_format($value) }}</td>
+                            @endforeach
+                            <td>@foreach(array_keys($values['ids']??[]) as $record)<a href="{{ route('tasks.show',$record) }}">#{{ $record }}</a> @endforeach</td></tr>
+                        @endforeach
+                        </tbody></table>
+                    </div>
+                    @else<p>No records in scope.</p>@endif
+                </details>
+            @endforeach
+        </section>
+    @endforeach
+    @php($budgets=$sections->first()['budgets'])
+    @if(!$combined && in_array('maintain',$company->permissions) && in_array('*',$company->branches))
         <details class="card">
             <summary>Record or revise budget</summary>
             <form method="post">@csrf

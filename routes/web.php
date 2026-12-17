@@ -16,6 +16,7 @@ Route::get('/', fn () => to_route(auth()->check() ? 'dashboard' : 'login'));
 Route::middleware('auth')->group(function (): void {
     Route::get('/documents/{document}', DocumentController::class)->whereNumber('document')->name('documents.download');
     Route::get('/companies/{company}/reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('/companies/{company}/reports/export', [ReportController::class, 'financialExport'])->name('reports.export');
     Route::post('/companies/{company}/reports', [ReportController::class, 'budget'])->name('reports.budget');
     Route::get('/tasks/export', [ReportController::class, 'export'])->name('tasks.export');
     Route::get('/records/export', [ReportController::class, 'export'])->name('records.export');
