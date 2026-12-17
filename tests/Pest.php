@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\User;
+use App\Repositories\Directory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -44,7 +46,25 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+function staffMember(int $company, array $permissions, ?User $user = null): User
 {
-    // ..
+    $user ??= User::factory()->create();
+    $directory = app(Directory::class);
+    $employee = $directory->save('employees', [
+        'company_id' => $company, 'nik' => '00'.$user->id, 'name' => $user->name, 'grade' => 'A', 'branch' => 'HO',
+        'organization' => 'Test', 'position' => 'Staff', 'poh' => 'Kendari', 'phone' => '+6281234567890',
+    ]);
+    $directory->provision($user, $directory->company($company), $employee, $permissions, ['HO'], true);
+
+    return $user;
+}
+
+function sampleRules(int $reviewer): array
+{
+    return [
+        'action' => 'publish', 'reason' => 'QA', 'effective' => now('Asia/Jakarta')->toDateString(), 'region' => 'J', 'prefix' => 'MLP', 'sequence' => 1,
+        'threshold' => 1000000, 'external' => 'both', 'backup' => 'backup@example.org', 'digest' => '08:00',
+        'rates' => [['grade' => 'A', 'branch' => '*', 'poh' => '*', 'pocket' => 50000, 'meal' => 120000, 'roster' => 50000]],
+        'routes' => array_fill_keys(['STPD', 'FPD', 'Flight', 'Rail', 'High'], [$reviewer]),
+    ];
 }
