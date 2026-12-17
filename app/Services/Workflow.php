@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Policies\CompanyPolicy;
 use App\Repositories\Directory;
 use App\Repositories\Notices;
 use App\Repositories\Trips;
 use App\Repositories\WorkQueue;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -68,6 +70,27 @@ class Workflow
         $this->directory->audit($company->id, $user, 'file.download', compact('id', 'kind'));
 
         return Storage::disk('local')->download($path, "$company->code-$kind-$id.".pathinfo($path, PATHINFO_EXTENSION));
+    }
+
+    public function actual(User $user, int $id, array $values): void
+    {
+        $this->directory->transaction(function () use ($user, $id, $values): void {
+            $doc = $this->queue->lock($id);
+            $trip = $this->trips->get($doc->trip_id);
+            app(CompanyPolicy::class)->require($user, $trip->company_id, 'actual', $doc->branch);
+            abort_unless($doc->type === 'FPD' && in_array($doc->status, ['approved', 'complete'], true), 403);
+            abort_unless($doc->revision === (int) $values['revision'], 409);
+            $values['days'] = (int) CarbonImmutable::parse($values['start'])->diffInDays($values['end']) + 1;
+            $total = $values['hotel'] + $values['pocket'] + $values['reimbursement'] + $values['entertainment'];
+            if (empty($values['ticket_included'])) {
+                $total += $values['transport'];
+            }
+            if (empty($values['meal_included'])) {
+                $total += $values['meals'];
+            }
+            $this->directory->save('documents', ['actual_price' => $total, 'actual' => json_encode($values), 'status' => 'complete', 'revision' => $doc->revision + 1], $id);
+            $this->directory->audit($trip->company_id, $user, 'fpd.actual', ['id' => $id, 'before' => $doc->actual, 'after' => $values]);
+        });
     }
 
     public function decide(User $user, int $id, array $data, bool $ticketOnly = false): array

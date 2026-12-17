@@ -19,7 +19,8 @@
             @includeIf('document-print')
         </div>
     </div>
-    @if($canAct)
+    @include('actual-condition')
+    @if($canAct && $document->status!=='approved')
         <form method="post" enctype="multipart/form-data" action="{{ route('tasks.store',[$document->id]+request()->query()) }}" class="card">
             @csrf<input type="hidden" name="revision" value="{{ $document->revision }}">
             @if($document->status==='pending')
