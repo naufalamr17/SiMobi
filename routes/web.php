@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ChangeController;
 use App\Http\Controllers\DirectoryController;
+use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RosterController;
@@ -12,6 +13,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => to_route(auth()->check() ? 'dashboard' : 'login'));
 Route::middleware('auth')->group(function (): void {
+    Route::get('/documents/{document}', DocumentController::class)->whereNumber('document')->name('documents.download');
     Route::get('/companies/{company}/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::post('/companies/{company}/reports', [ReportController::class, 'budget'])->name('reports.budget');
     Route::get('/tasks/export', [ReportController::class, 'export'])->name('tasks.export');

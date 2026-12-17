@@ -114,7 +114,7 @@ class Itinerary
                     'participant' => $person['id'], 'leg' => $leg['id'] ?? null, 'type' => $type, 'branch' => $staff->branch,
                     'traveler' => $person['name'], 'nik' => $person['nik'], 'departure' => isset($leg) ? substr($leg['depart'], 0, 10) : $data['start'],
                     'route' => json_encode($route), 'assignee' => $route[0] ?? null, 'status' => $route ? 'pending' : 'approved',
-                    'snapshot' => json_encode(compact('person', 'leg'), JSON_THROW_ON_ERROR), 'amount' => $amount,
+                    'snapshot' => json_encode(compact('person', 'leg') + ['trip' => array_diff_key($data, ['people' => true]), 'region' => $settings['region'], 'rule' => $version->id], JSON_THROW_ON_ERROR), 'amount' => $amount,
                 ];
             }
         }
@@ -129,7 +129,7 @@ class Itinerary
         $this->check(Storage::disk('local')->exists($file->path), "$key.proof", 'Upload proof again.');
     }
 
-    private function check(bool $valid,string $key,string $message): void
+    private function check(bool $valid, string $key, string $message): void
     {
         if (! $valid) {
             throw ValidationException::withMessages([$key => $message]);
