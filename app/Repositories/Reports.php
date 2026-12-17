@@ -1,0 +1,23 @@
+<?php
+
+namespace App\Repositories;
+
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+class Reports
+{
+    public function rows(object $company, int $year): Collection
+    {
+        return DB::table('documents as d')->join('trips as t', 'd.trip_id', '=', 't.id')
+            ->where('t.company_id', $company->id)->whereYear('d.departure', $year)
+            ->when(! in_array('*', $company->branches, true), fn ($q) => $q->whereIn('d.branch', $company->branches))
+            ->whereIn('d.type', ['Flight', 'Rail', 'FPD', 'Roster'])
+            ->select('d.*', 't.reason')->orderBy('d.departure')->get();
+    }
+
+    public function budgets(int $company, int $year): Collection
+    {
+        return DB::table('budgets')->where('company_id', $company)->where('period', 'like', $year.'-%')->latest('id')->get();
+    }
+}
