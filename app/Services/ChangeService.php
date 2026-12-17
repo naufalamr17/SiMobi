@@ -9,6 +9,7 @@ use App\Repositories\Directory;
 use App\Repositories\Notices;
 use App\Repositories\Rules;
 use App\Repositories\Trips;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
 
 class ChangeService
@@ -83,11 +84,8 @@ class ChangeService
             $current = $employee ? (array) $source : $source->payload;
             $proposed = $data['proposed'];
             if (isset($proposed['people'])) {
-                foreach ($proposed['people'] as $index => $person) {
-                    abort_unless(is_array($person), 422);
-                    $proposed['people'][$index]['legs'] ??= [];
-                }
-                if ($proposed['people'] == ($current['people'] ?? [])) {
+                $proposed['people'] = $this->travelers($current['people'], $proposed['people']);
+                if ($proposed['people'] === $current['people']) {
                     unset($proposed['people']);
                 }
             }
@@ -124,6 +122,71 @@ class ChangeService
         });
     }
 
+    private function travelers(array $original, array $proposed): array
+    {
+        $editable = ['name', 'organization', 'phone', 'none', 'pocket', 'meals', 'advance', 'transport', 'rental', 'hotel', 'lodging', 'hotel_price', 'checkin', 'checkout', 'leave', 'proof'];
+        $legFields = ['origin', 'destination', 'carrier', 'depart', 'arrive', 'zone', 'arrival_zone', 'gender', 'service', 'quote', 'remarks', 'proof'];
+        $updated = $original;
+        foreach ($proposed as $index => $person) {
+            abort_unless(is_array($person) && isset($original[$index]) && ($person['id'] ?? null) === $original[$index]['id'], 422);
+            $before = $original[$index];
+            foreach (Arr::dot($person) as $path => $value) {
+                $path = (string) $path;
+                $old = Arr::get($before, $path);
+                if ($value === $old || (is_scalar($old) && is_string($value) && (is_bool($old) ? (string) (int) $old : (string) $old) === $value)) {
+                    continue;
+                }
+                $field = $path;
+                if (preg_match('/^legs\.([0-9]+)\.([a-z_]+)$/D', $path, $match)) {
+                    $field = $match[2];
+                    $allowed = isset($before['legs'][$match[1]]) && in_array($field, $legFields, true);
+                } else {
+                    $allowed = in_array($field, $editable, true) && ! ($before['type'] === 'Employee' && in_array($field, ['name', 'organization'], true));
+                }
+                if (! $allowed || (! is_scalar($value) && $value !== null)) {
+                    throw ValidationException::withMessages(["proposed.people.$index.$path" => 'This field cannot be changed.']);
+                }
+                Arr::set($updated[$index], $path, $value);
+            }
+        }
+
+        return $updated;
+    }
+
+    private function affected(object $document, array $before, array $after): bool
+    {
+        $fields = $document->leg ? ['start', 'end', 'destination'] : ['start', 'end', 'destination', 'purpose'];
+        foreach ($fields as $field) {
+            if ($before[$field] !== $after[$field]) {
+                return true;
+            }
+        }
+        $index = array_search($document->participant, array_column($before['people'], 'id'), true);
+        $original = $before['people'][$index];
+        $changed = $after['people'][$index];
+        foreach (['name', 'organization', 'phone'] as $field) {
+            if (($original[$field] ?? null) !== ($changed[$field] ?? null)) {
+                return true;
+            }
+        }
+        if ($document->leg) {
+            $leg = array_search($document->leg, array_column($original['legs'], 'id'), true);
+
+            return $original['legs'][$leg] !== $changed['legs'][$leg];
+        }
+
+        return $document->type !== 'STPD' && Arr::except($original, 'legs') !== Arr::except($changed, 'legs');
+    }
+
+    private function planned(array $document): int
+    {
+        if ($document['type'] === 'FPD') {
+            return json_decode($document['snapshot'], true)['person']['costs']['plan'];
+        }
+
+        return (int) $document['amount'];
+    }
+
     private function reprice(object $source, object $company, array $changes): array
     {
         $trip = clone $source;
@@ -131,15 +194,25 @@ class ChangeService
         $version = $this->rules->current($company);
         abort_unless($version, 409);
         $result = $this->itinerary->calculate($trip, $company, $version);
-        $existing = $this->trips->documents($trip->id);
+        $existing = $this->trips->documents($trip->id, true)->whereNull('parent_id')->values();
+        $result['total'] = $source->planned;
         if ($existing->count() !== count($result['documents'])) {
             throw ValidationException::withMessages(['people' => 'Keep the existing travelers and legs.']);
         }
         foreach ($result['documents'] as $index => $new) {
             $doc = $existing[$index];
-            foreach (['type', 'participant', 'leg'] as $key) {
+            foreach (['type', 'participant', 'leg', 'branch'] as $key) {
                 abort_unless($new[$key] === $doc->$key, 422);
             }
+            if (! $this->affected($doc, $source->payload, $trip->payload)) {
+                unset($result['documents'][$index]);
+
+                continue;
+            }
+            if (in_array($doc->status, ['replaced', 'rejected'], true)) {
+                throw ValidationException::withMessages(['people' => 'Use the linked ticket revision for a rejected or replaced booking.']);
+            }
+            $result['total'] += $this->planned($new) - $this->planned((array) $doc);
         }
 
         return [$trip, $version, $result, $existing];
@@ -189,15 +262,13 @@ class ChangeService
         $fulfillment = false;
         foreach ($result['documents'] as $index => $new) {
             $doc = $existing[$index];
-            if (! array_diff(array_keys($changes), ['purpose']) && $doc->type !== 'STPD') {
-                continue;
-            }
             if (in_array($doc->status, ['issued', 'complete', 'approved'], true)) {
                 $fulfillment = true;
 
                 continue;
             }
             $this->directory->save('documents', $new + ['revision' => $doc->revision + 1, 'stage' => 0], $doc->id);
+            app(NoticeService::class)->document($company->id, $doc->id);
         }
         $this->directory->save('trips', ['revision' => $trip->revision + 1, 'payload' => json_encode($trip->payload), 'destination' => $trip->payload['destination'],
             'departure' => $trip->payload['start'], 'planned' => $result['total'], 'travel_rule_id' => $version->id], $source->id);

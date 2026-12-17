@@ -35,9 +35,9 @@ class Trips
         return $trip;
     }
 
-    public function documents(int $trip): Collection
+    public function documents(int $trip, bool $lock = false): Collection
     {
-        return DB::table('documents')->where('trip_id', $trip)->orderBy('id')->get();
+        return DB::table('documents')->where('trip_id', $trip)->orderBy('id')->when($lock, fn ($query) => $query->lockForUpdate())->get();
     }
 
     public function proof(int $trip, string $leg, int $id): object
