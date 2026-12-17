@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 class ChangeService
 {
-    public function __construct(private Changes $changes, private Directory $directory, private CompanyPolicy $policy, private Trips $trips, private Itinerary $itinerary, private Rules $rules) {}
+    public function __construct(private Changes $changes, private Directory $directory, private CompanyPolicy $policy, private Trips $trips, private Itinerary $itinerary, private Rules $rules, private TravelCorrections $corrections) {}
 
     public function listing(User $user, bool $review = false, ?int $company = null): array
     {
@@ -31,6 +31,9 @@ class ChangeService
 
             return $this->policy->allows($scope, 'submit') && (! $item->employee_id || $scope->employee_id === $item->employee_id) && $this->inScope($scope, $item->employee_id, $item->trip_id);
         })->each(function (object $item): void {
+            if ($item->trip_id && in_array($item->status, ['fulfillment', 'fulfilled', 'needs_revision'], true)) {
+                $item->corrections = $this->changes->corrections($item);
+            }
             $item->original = decrypt($item->original);
             $item->proposed = decrypt($item->proposed);
             if (in_array($item->status, ['rejected', 'needs_revision'], true)) {
@@ -178,15 +181,6 @@ class ChangeService
         return $document->type !== 'STPD' && Arr::except($original, 'legs') !== Arr::except($changed, 'legs');
     }
 
-    private function planned(array $document): int
-    {
-        if ($document['type'] === 'FPD') {
-            return json_decode($document['snapshot'], true)['person']['costs']['plan'];
-        }
-
-        return (int) $document['amount'];
-    }
-
     private function reprice(object $source, object $company, array $changes): array
     {
         $trip = clone $source;
@@ -194,7 +188,7 @@ class ChangeService
         $version = $this->rules->current($company);
         abort_unless($version, 409);
         $result = $this->itinerary->calculate($trip, $company, $version);
-        $existing = $this->trips->documents($trip->id, true)->whereNull('parent_id')->values();
+        $existing = $this->corrections->current($trip->id);
         $result['total'] = $source->planned;
         if ($existing->count() !== count($result['documents'])) {
             throw ValidationException::withMessages(['people' => 'Keep the existing travelers and legs.']);
@@ -212,7 +206,7 @@ class ChangeService
             if (in_array($doc->status, ['replaced', 'rejected'], true)) {
                 throw ValidationException::withMessages(['people' => 'Use the linked ticket revision for a rejected or replaced booking.']);
             }
-            $result['total'] += $this->planned($new) - $this->planned((array) $doc);
+            $result['total'] += $this->corrections->planned($new) - $this->corrections->planned((array) $doc);
         }
 
         return [$trip, $version, $result, $existing];
@@ -231,7 +225,7 @@ class ChangeService
                 $status = 'withdrawn';
             } else {
                 abort_unless($this->eligible($user, $item, $scope), 403);
-                $status = $decision === 'fulfill' ? 'fulfilled' : $this->apply($item, $decision);
+                $status = $decision === 'fulfill' ? $this->corrections->finish($item) : $this->apply($item, $decision);
             }
             $this->directory->save('change_requests', ['status' => $status, 'reviewer' => $user->id, 'explanation' => $data['reason'] ?? null], $id);
             app(Notices::class)->add($scope->id, $item->user_id, 'Change update', "$id-$status", 'changes.index');
@@ -263,6 +257,7 @@ class ChangeService
         foreach ($result['documents'] as $index => $new) {
             $doc = $existing[$index];
             if (in_array($doc->status, ['issued', 'complete', 'approved'], true)) {
+                $this->corrections->request($item, $doc, $new);
                 $fulfillment = true;
 
                 continue;

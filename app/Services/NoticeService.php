@@ -103,6 +103,9 @@ class NoticeService
         if ($route === 'tasks.index' && ! $this->queue->filtered($this->queue->visible($user, collect([$scope])), $payload['parameters'])->whereIn('d.status', ['pending', 'awaiting_ticket'])->exists()) {
             return null;
         }
+        if ($route === 'changes.review' && $notice->event === 'Correction requested') {
+            return in_array('issue', $scope->permissions, true) ? $user->email : null;
+        }
         if ($route === 'changes.review' && ! in_array('admin', $scope->permissions, true)) {
             return null;
         }

@@ -30,6 +30,12 @@ class Changes
             ->select('c.*', 'u.name')->latest('c.id')->get();
     }
 
+    public function corrections(object $item): Collection
+    {
+        return DB::table('documents')->where('trip_id', $item->trip_id)->where('link_type', "correction-$item->id")
+            ->orderBy('id')->get(['id', 'type', 'parent_id', 'status']);
+    }
+
     public function branches(?int $employee, ?int $trip): array
     {
         if ($employee) {

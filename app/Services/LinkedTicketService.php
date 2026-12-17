@@ -27,6 +27,7 @@ class LinkedTicketService
             abort_unless($company->status === 'active' && ($replacement || $trip->user_id === $user->id), 403);
             abort_unless(in_array($original->type, ['Flight', 'Rail'], true), 403);
             abort_unless($original->revision === (int) $data['revision'], 409);
+            abort_if($this->queue->awaitingCorrection($original) || ($kind === 'revision' && str_starts_with($original->link_type ?? '', 'correction-')), 409);
             $reason = $original->ticket_reason ?? $trip->reason;
             $issued = in_array($original->status, ['issued', 'complete'], true);
             $valid = match ($kind) {
