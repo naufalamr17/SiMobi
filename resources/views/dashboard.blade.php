@@ -1,17 +1,19 @@
 <x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-            {{ __('Dashboard') }}
-        </h2>
-    </x-slot>
-
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6 text-gray-900 dark:text-gray-100">
-                    {{ __("You're logged in!") }}
-                </div>
-            </div>
-        </div>
+    <div class="sky p-7 sm:p-10 rounded-2xl mb-7 text-white">
+        <div class="uppercase text-xs tracking-widest text-emerald-200 mb-3">Travel desk</div>
+        <h1>Welcome, {{ Str::before(auth()->user()->name,' ') }}</h1>
+        @if(Route::has('trips.index'))<a class="secondary" href="{{ route('trips.index') }}">Plan a trip</a>@endif
+    </div>
+    <h2>Your companies</h2>
+    <div class="grid lg:grid-cols-2 gap-4">
+        @forelse($companies as $company)
+            <section class="card">
+                <div class="row justify-between mb-4"><strong>{{ $company->code }}</strong><span class="tag">{{ ucfirst($company->status) }}</span></div>
+                <h3>{{ $company->legal_name }}</h3>
+                <p>{{ $company->home ?? 'Employee link pending' }} · {{ $company->timezone }}</p>
+            </section>
+        @empty
+            <p>Contact your administrator to link an employee record and company.</p>
+        @endforelse
     </div>
 </x-app-layout>

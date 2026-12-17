@@ -1,6 +1,11 @@
 <?php
 
 return [
+    'microsoft' => [
+        'tenant' => env('MICROSOFT_TENANT_ID'),
+        'client_id' => env('MICROSOFT_CLIENT_ID'),
+        'secret' => env('MICROSOFT_CLIENT_SECRET'),
+    ],
 
     /*
     |--------------------------------------------------------------------------
