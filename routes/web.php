@@ -3,6 +3,7 @@
 use App\Http\Controllers\ChangeController;
 use App\Http\Controllers\DirectoryController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RosterController;
 use App\Http\Controllers\RuleController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\TripController;
@@ -10,6 +11,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => to_route(auth()->check() ? 'dashboard' : 'login'));
 Route::middleware('auth')->group(function (): void {
+    Route::get('/companies/{company}/roster', [RosterController::class, 'index'])->name('roster.index');
+    Route::post('/companies/{company}/roster/preview', [RosterController::class, 'preview'])->name('roster.preview');
+    Route::post('/companies/{company}/roster/import', [RosterController::class, 'store'])->name('roster.import');
+    Route::post('/companies/{company}/roster/match', [RosterController::class, 'store'])->name('roster.match');
     Route::get('/changes', [ChangeController::class, 'index'])->name('changes.index');
     Route::get('/tasks/changes', [ChangeController::class, 'index'])->name('changes.review');
     Route::post('/changes', [ChangeController::class, 'store'])->name('changes.store');

@@ -1,0 +1,34 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\RosterRequest;
+use App\Services\RosterService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\View\View;
+
+/** ROS-01–02 */
+class RosterController extends Controller
+{
+    public function __construct(private RosterService $service) {}
+
+    public function index(RosterRequest $request, int $company): View
+    {
+        return view('roster', $this->service->index($request->user(), $company, $request->validated()));
+    }
+
+    public function preview(RosterRequest $request, int $company): View
+    {
+        $data = $request->validated();
+
+        return view('roster', $this->service->preview($request->user(), $company, $data) + $this->service->index($request->user(), $company, $data));
+    }
+
+    public function store(RosterRequest $request, int $company): RedirectResponse
+    {
+        $data = $request->validated();
+        $message = $this->service->save($request->user(), $company, $data);
+
+        return to_route('roster.index', [$company, 'period' => $data['period']])->with('notice', $message);
+    }
+}
