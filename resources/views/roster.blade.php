@@ -3,6 +3,7 @@
     <h1>Actual Roster</h1>
     <form class="row card" action="{{ route('roster.index',$company->id) }}">
         <label>Month<input type="month" required name="period" value="{{ $period }}"></label><button class="secondary">Apply</button>
+        @if($canExport)<a class="secondary" href="{{ route('roster.export',[$company->id,'period'=>$period]) }}">Export {{ $period }}</a>@endif
     </form>
     <form class="card row" action="{{ route('roster.preview',$company->id) }}" method="post" enctype="multipart/form-data">
         @csrf<input type="hidden" name="period" value="{{ $period }}">
@@ -34,12 +35,13 @@
                     <p>Leave {{ $actual->departure }} · Recorded {{ $actual->submitted_at }} · IDR {{ number_format($actual->amount) }}</p>
                     @unless($plan->document_id)<button class="secondary">Match #{{ $actual->id }}</button>@endunless
                 </form>
+                @if($plan->document_id) @include('roster-travel') @endif
             @endforeach
         </section>
     @empty
         <p>No roster plans for {{ $period }}.</p>
     @endforelse
     @foreach($unmatched as $actual)
-        <div class="card"><span class="tag">Actual only</span> {{ $actual->nik }} · {{ $actual->traveler }} · {{ $actual->departure }} · IDR {{ number_format($actual->amount) }}</div>
+        <div class="card"><span class="tag">Actual only</span> {{ $actual->nik }} · {{ $actual->traveler }} · {{ $actual->departure }} · IDR {{ number_format($actual->amount) }} · Recorded {{ $actual->submitted_at }} @include('roster-travel')</div>
     @endforeach
 </x-app-layout>

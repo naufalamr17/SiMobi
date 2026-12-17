@@ -13,6 +13,7 @@ use Illuminate\Validation\ValidationException;
 use PhpOffice\PhpSpreadsheet\Exception;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class RosterService
 {
@@ -23,13 +24,70 @@ class RosterService
         $company = $this->policy->require($user, $id, 'maintain');
         $period = $data['period'] ?? now($company->timezone)->format('Y-m');
         $plans = $this->roster->plans($company, $period)->orderBy('start_date')->get();
-        $actuals = $this->roster->actuals($company, $period)->get()->keyBy('id');
+        $actuals = $this->roster->actuals($company, $period)->orderBy('d.departure')->orderBy('d.id')->get()->keyBy('id');
+        $costs = $this->roster->costs($actuals->keys()->all())->get()->groupBy('roster_id');
+        $tickets = $this->roster->tickets($company)->whereIn('d.trip_id', $actuals->pluck('trip_id'))->orderBy('d.departure')->get()->groupBy(fn (object $ticket) => $ticket->trip_id.'-'.$ticket->participant);
+        $linked = $this->roster->tickets($company)->whereIn('d.id', $costs->flatten()->pluck('ticket_id')->filter())->get()->keyBy('id');
+        $available = $this->roster->availableOnsite($company)->whereIn('d.nik', $actuals->pluck('nik'))->orderBy('d.departure')->get()->groupBy('nik');
+        foreach ($actuals as $actual) {
+            $legs = $tickets->get($actual->trip_id.'-'.$actual->participant, collect());
+            $entries = $costs->get($actual->id, collect())->keyBy('direction');
+            $actual->travel = [];
+            foreach (['Roster', 'Onsite'] as $direction) {
+                $entry = $entries->get($direction);
+                $group = $legs->filter(fn (object $leg): bool => (bool) $leg->is_return === ($direction === 'Onsite'));
+                if ($group->isEmpty() && $entry?->ticket_id && $linked->has($entry->ticket_id)) {
+                    $group->push($linked[$entry->ticket_id]);
+                }
+                $known = $group->isNotEmpty() && $group->whereNull('actual_price')->isEmpty();
+                $manual = ! $known && $entry?->amount !== null && $group->whereNotNull('actual_price')->isEmpty();
+                $actual->travel[$direction] = [
+                    'date' => $group->pluck('departure')->unique()->implode(', ') ?: $entry?->departure,
+                    'amount' => $known ? $group->sum('actual_price') : ($manual ? $entry->amount : null),
+                    'source' => $known ? 'Ticket' : ($manual ? 'Manual' : 'Missing'),
+                    'references' => $group->pluck('id')->implode(', '),
+                    'manualAllowed' => ! $known && $group->whereNotNull('actual_price')->isEmpty(),
+                ];
+            }
+            $actual->options = $actual->travel['Onsite']['references'] ? collect() : $available->get($actual->nik, collect())->whereStrict('branch', $actual->branch);
+        }
         $unmatched = $actuals->except($plans->pluck('document_id')->filter()->all());
         foreach ($plans as $plan) {
-            $plan->candidates = $plan->document_id ? $actuals->only($plan->document_id) : $unmatched->whereStrict('nik', $plan->nik);
+            $plan->candidates = $plan->document_id ? $actuals->only($plan->document_id) : $unmatched->whereStrict('nik', $plan->nik)->whereStrict('branch', $plan->branch);
         }
 
-        return compact('company', 'period', 'plans', 'unmatched');
+        $canOverride = $this->policy->allows($company, 'override');
+        $canExport = $this->policy->allows($company, 'export');
+
+        return compact('company', 'period', 'plans', 'unmatched', 'canOverride', 'canExport');
+    }
+
+    public function export(User $user, int $id, array $data, ReportService $reports): StreamedResponse
+    {
+        $this->policy->require($user, $id, 'export');
+        ['company' => $company,'period' => $period,'plans' => $plans,'unmatched' => $unmatched] = $this->index($user, $id, $data);
+        $rows = collect();
+        $row = function (?object $plan, ?object $actual, string $status) use ($company): array {
+            $outbound = $actual->travel['Roster'] ?? [];
+            $return = $actual->travel['Onsite'] ?? [];
+
+            return [$company->code, $status, $plan->nik ?? $actual->nik, $plan->name ?? $actual->traveler, $plan?->start_date, $plan?->end_date, $plan?->total,
+                $actual?->id, $actual?->submitted_at, $actual?->departure, $actual?->amount,
+                $outbound['date'] ?? null, $outbound['amount'] ?? null, $outbound['source'] ?? null, $outbound['references'] ?? null,
+                $return['date'] ?? null, $return['amount'] ?? null, $return['source'] ?? null, $return['references'] ?? null];
+        };
+        foreach ($plans as $plan) {
+            $status = $plan->document_id ? 'Matched' : match ($plan->candidates->count()) {
+                0 => 'Plan only',1 => 'Review match',default => 'Ambiguous'
+            };
+            $rows->push($row($plan, $plan->document_id ? $plan->candidates->first() : null, $status));
+        }
+        foreach ($unmatched as $actual) {
+            $rows->push($row(null, $actual, 'Actual only'));
+        }
+        $this->directory->audit($id, $user, 'roster.export', compact('period'));
+
+        return $reports->spreadsheet(['Company', 'Status', 'NIK', 'Name', 'Plan start', 'Plan end', 'Plan IDR', 'Leave ID', 'Transaction', 'Leave start', 'Allowance IDR', 'Roster travel', 'Roster IDR', 'Roster source', 'Roster tickets', 'Onsite travel', 'Onsite IDR', 'Onsite source', 'Onsite tickets'], $rows, "Roster-$company->code-$period");
     }
 
     public function preview(User $user, int $id, array $data): array
@@ -113,13 +171,43 @@ class RosterService
 
                 return "$added plans imported.";
             }
+            if (isset($data['direction'])) {
+                return $this->cost($user, $company, $data);
+            }
             $plan = (clone $plans)->where('id', $data['plan'])->firstOrFail();
-            $actual = $this->roster->actuals($company, $period)->where('d.id', $data['actual'])->where('d.nik', $plan->nik)->firstOrFail();
+            $actual = $this->roster->actuals($company, $period)->where('d.id', $data['actual'])->where('d.nik', $plan->nik)->where('d.branch', $plan->branch)->firstOrFail();
             abort_if($plan->document_id || $plans->where('document_id', $actual->id)->exists(), 409);
             $this->directory->save('roster_plans', ['document_id' => $actual->id], $plan->id);
             $this->directory->audit($id, $user, 'roster.matched', $data);
 
             return 'Match saved.';
         });
+    }
+
+    private function cost(User $user, object $company, array $data): string
+    {
+        $actual = $this->roster->actuals($company, $data['period'])->where('d.id', $data['actual'])->lockForUpdate()->firstOrFail();
+        $direction = $data['direction'];
+        $before = $this->roster->costs([$actual->id])->where('direction', $direction)->lockForUpdate()->first();
+        $legs = $this->roster->tickets($company)->where('d.trip_id', $actual->trip_id)->where('d.participant', $actual->participant)->where('d.is_return', $direction === 'Onsite')->lockForUpdate()->get();
+        $values = ['roster_id' => $actual->id, 'direction' => $direction, 'reason' => $data['reason'], 'user_id' => $user->id];
+        if (isset($data['ticket'])) {
+            abort_unless($direction === 'Onsite' && $legs->isEmpty() && ! $before?->ticket_id, 409);
+            $ticket = $this->roster->availableOnsite($company)->where('d.id', $data['ticket'])->where('d.nik', $actual->nik)->where('d.branch', $actual->branch)->lockForUpdate()->firstOrFail();
+            $values['ticket_id'] = $ticket->id;
+        } else {
+            abort_unless($this->policy->allows($company, 'override', $actual->branch), 403);
+            if ($before?->ticket_id) {
+                $legs->push($this->roster->tickets($company)->where('d.id', $before->ticket_id)->lockForUpdate()->firstOrFail());
+            }
+            if ($legs->whereNotNull('actual_price')->isNotEmpty()) {
+                throw ValidationException::withMessages(['amount' => 'A ticket price is already recorded.']);
+            }
+            $values += ['amount' => $data['amount'], 'departure' => $data['departure']];
+        }
+        $this->directory->save('roster_costs', $values, $before?->id);
+        $this->directory->audit($company->id, $user, 'roster.cost', ['before' => $before, 'after' => $values]);
+
+        return 'Travel cost saved.';
     }
 }

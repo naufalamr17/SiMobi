@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Repositories\Directory;
 use App\Repositories\Notices;
+use App\Repositories\Roster;
 use App\Repositories\Rules;
 use App\Repositories\Trips;
 use Illuminate\Support\Collection;
@@ -75,6 +76,7 @@ class TravelCorrections
                 throw ValidationException::withMessages(['decision' => 'Complete the linked approvals, tickets and any posted actual adjustments first.']);
             }
             abort_if($original->status === 'replaced', 409);
+            app(Roster::class)->transfer($original, $doc->id);
             $this->directory->save('documents', ['status' => 'replaced', 'revision' => $original->revision + 1], $original->id);
         }
         if ($denied) {
