@@ -38,3 +38,18 @@ test('private draft rejects stale tabs and preserves all mixed legs through retr
     $this->get('/trips/1')->assertOk()->assertSee('MLP.FPD');
     $this->actingAs($reviewer)->get('/trips/1')->assertForbidden();
 });
+
+test('no allowance retains booked services and clears daily benefits and advances', function (): void {
+    $staff = staffMember(1, ['submit', 'activate', 'admin']);
+    $reviewer = staffMember(1, ['approve']);
+    $this->actingAs($staff)->post('/companies/1/rules', sampleRules($reviewer->id))->assertSessionHasNoErrors();
+    $this->post('/companies/1/status')->assertSessionHasNoErrors();
+    $this->post('/trips', ['company' => 1])->assertRedirect();
+    $person = ['id' => Str::uuid()->toString(), 'type' => 'Employee', 'nik' => '001', 'legs' => [], 'pocket' => true, 'meals' => 2, 'advance' => 100000, 'transport' => 'Rental vehicle', 'rental' => 200000];
+    $payload = ['people' => [$person], 'reason' => 'PerDin', 'start' => '2027-01-01', 'end' => '2027-01-03', 'purpose' => 'Visit', 'destination' => 'Surabaya'];
+    $this->putJson('/trips/1', compact('payload') + ['revision' => 0])->assertOk();
+    $this->postJson('/trips/1/submit', ['revision' => 1])->assertJsonValidationErrors('people.0.meals');
+    $payload['people'][0]['none'] = true;
+    $this->putJson('/trips/1', compact('payload') + ['revision' => 1])->assertOk();
+    $this->postJson('/trips/1/submit', ['revision' => 2])->assertJsonPath('total', 200000)->assertJsonPath('items.1.amount', 0);
+});

@@ -30,7 +30,7 @@ export default function trip(payload, revision, url, staff) {
             });
         },
         addPerson() {
-            this.payload.people.push({id: uuid(), type: this.payload.reason === 'Onboarding' ? 'Onboarding' : 'Employee', legs: []});
+            this.payload.people.push({id: uuid(), none: false, pocket: false, type: this.payload.reason === 'Onboarding' ? 'Onboarding' : 'Employee', legs: []});
         },
         addLeg(person,type) {
             person.legs.push({id:uuid(), type, service:'Direct', zone:'Asia/Jakarta', arrival_zone:'Asia/Jakarta',

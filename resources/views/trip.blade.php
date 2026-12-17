@@ -61,9 +61,9 @@
                             </div>
                             <div x-show="person.type==='Employee'" class="fields">
                                 <label><input type="checkbox" x-model="person.none"> No allowance</label>
-                                <label><input type="checkbox" x-model="person.pocket" :disabled="person.none"> Pocket money</label>
-                                <label>Meal days<input type="number" x-model="person.meals" :disabled="person.none"></label>
-                                <label>Advance IDR<input type="number" x-model="person.advance" :disabled="person.none"></label>
+                                <label><input type="checkbox" x-model="person.pocket" :disabled="!!person.none"> Pocket money</label>
+                                <label>Meal days<input type="number" x-model="person.meals" :disabled="!!person.none"></label>
+                                <label>Advance IDR<input type="number" x-model="person.advance" :disabled="!!person.none"></label>
                             </div>
                         </div>
                         <div x-show="payload.reason==='Cuti Roster'" class="fields">
