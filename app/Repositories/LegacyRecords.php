@@ -2,7 +2,9 @@
 
 namespace App\Repositories;
 
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class LegacyRecords
 {
@@ -11,6 +13,35 @@ class LegacyRecords
     public function company(string $code): object
     {
         return DB::table('companies')->where('code', $code)->firstOrFail();
+    }
+
+    public function run(bool $apply, callable $import): array
+    {
+        DB::beginTransaction();
+        try {
+            $result = $import();
+            if ($apply) {
+                DB::commit();
+            } else {
+                DB::rollBack();
+            }
+
+            return $result;
+        } catch (Throwable $error) {
+            DB::rollBack();
+            throw $error;
+        }
+    }
+
+    public function staged(int $company, string $source): Collection
+    {
+        return DB::table('legacy_records')->where('company_id', $company)->where('source', $source)->orderBy('id')->lockForUpdate()->get()
+            ->keyBy(fn (object $entry): string => $entry->source_table.':'.$entry->source_key);
+    }
+
+    public function target(string $table, int $id): ?object
+    {
+        return DB::table($table)->where('id', $id)->first();
     }
 
     public function stage(int $company, string $source, string $table, array $row, ?string $issue): bool
