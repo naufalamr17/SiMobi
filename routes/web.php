@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ChangeController;
 use App\Http\Controllers\DirectoryController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RuleController;
@@ -9,6 +10,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => to_route(auth()->check() ? 'dashboard' : 'login'));
 Route::middleware('auth')->group(function (): void {
+    Route::get('/changes', [ChangeController::class, 'index'])->name('changes.index');
+    Route::get('/tasks/changes', [ChangeController::class, 'index'])->name('changes.review');
+    Route::post('/changes', [ChangeController::class, 'store'])->name('changes.store');
+    Route::post('/changes/{change}', [ChangeController::class, 'decide'])->name('changes.decide');
     Route::get('/tasks', [TaskController::class, 'index'])->name('tasks.index');
     Route::get('/records', [TaskController::class, 'index'])->name('records.index');
     Route::get('/tasks/{document}', [TaskController::class, 'show'])->whereNumber('document')->name('tasks.show');

@@ -3,7 +3,7 @@
         <h1 class="mb-0">{{ $tasks?'My Tasks':'Travel records' }} <span class="tag">{{ $rows->total() }}</span></h1>
         <a href="{{ route($tasks?'records.index':'tasks.index') }}">{{ $tasks?'All records':'My Tasks' }}</a>
     </div>
-    @if($tasks) @includeIf('change-inbox') @endif
+    @if($tasks) <a href="{{ route('changes.review',request()->only('company')) }}">Data changes</a> @endif
     <form class="card" method="get">
         <div class="fields">
             <label>Company<select name="company"><option value="">All authorized companies</option>
