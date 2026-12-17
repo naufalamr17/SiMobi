@@ -12,10 +12,19 @@
     <div class="row justify-between"><div class="brand"><b>✈︎</b>SiMobi</div>
         <button class="lg:hidden" @click="open=!open" :aria-expanded="open">Menu ☰</button>
     </div>
-    <nav class="mt-6 lg:block" :class="open?'block':'hidden'">
+    <nav class="mt-6 lg:block" x-cloak :class="open?'block':'hidden'">
         @foreach(['dashboard'=>'Dashboard','trips.index'=>'My Requests','tasks.index'=>'My Tasks','changes.index'=>'My Changes','records.index'=>'Travel records','profile.edit'=>'My Profile'] as $route=>$label)
             @if(Route::has($route))<a href="{{ route($route) }}" @if(request()->routeIs($route)) aria-current="page" @endif>{{ $label }}</a>@endif
         @endforeach
+        <details class="px-3 py-2 text-sm text-slate-200">
+            <summary>Travel modules</summary>
+            @foreach(['STPD'=>'Surat Tugas','FPD'=>'FPD','Hotel'=>'Hotel','Flight'=>'Ticket Request','Rail'=>'Train Request'] as $type=>$label)
+                <a href="{{ route('records.index',['type'=>$type]) }}">{{ $label }}</a>
+            @endforeach
+        </details>
+        @if($companies->contains(fn($c)=>in_array('docs',$c->permissions)))
+            <a href="{{ route('api.documentation') }}">API documentation</a>
+        @endif
         @if(auth()->user()->can_create_company || $companies->contains(fn($c)=>in_array('admin',$c->permissions)))
             <a href="{{ route('companies.index') }}">Manage Companies</a>
         @endif

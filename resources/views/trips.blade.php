@@ -14,7 +14,7 @@
     @endif
     @forelse($trips as $trip)
         <a class="card block" href="{{ route('trips.show',$trip->id) }}">
-            <div class="row justify-between"><span>{{ $companies[$trip->company_id]->code }} · #{{ $trip->id }} · {{ $trip->destination ?? 'Continue draft' }}</span><span class="tag">{{ $trip->status }}</span></div>
+            <div class="row justify-between"><span>{{ $companies[$trip->company_id]->code }} · #{{ $trip->id }} · {{ $trip->destination ?? 'Continue draft' }} · {{ ucfirst($trip->status) }}</span><span class="tag">{{ $trip->status==='draft'?'Edit':'View' }}</span></div>
             <small>{{ $trip->reason }} {{ $trip->departure }} · Last updated {{ $trip->updated_at }}</small>
         </a>
     @empty

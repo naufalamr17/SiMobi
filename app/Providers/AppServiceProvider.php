@@ -21,7 +21,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        \Illuminate\Support\Facades\View::composer(['layouts.app', 'dashboard'], function (View $view): void {
+        \Illuminate\Support\Facades\View::composer('layouts.app', function (View $view): void {
             $view->with('companies', app(Directory::class)->memberships(auth()->user()));
         });
     }
