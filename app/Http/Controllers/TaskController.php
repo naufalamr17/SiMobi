@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ActualConditionRequest;
 use App\Http\Requests\DecisionRequest;
 use App\Http\Requests\LinkedTicketRequest;
 use App\Http\Requests\TaskFilter;
@@ -34,6 +35,13 @@ class TaskController extends Controller
     public function file(Request $request, int $document, string $kind): StreamedResponse
     {
         return $this->workflow->file($request->user(), $document, $kind);
+    }
+
+    public function actual(ActualConditionRequest $request, int $document): RedirectResponse
+    {
+        $this->workflow->actual($request->user(), $document, $request->validated());
+
+        return back()->with('notice', 'Actuals saved.');
     }
 
     public function link(LinkedTicketRequest $request, int $document, LinkedTicketService $service): RedirectResponse

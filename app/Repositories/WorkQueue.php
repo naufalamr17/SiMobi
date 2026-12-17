@@ -46,6 +46,9 @@ class WorkQueue
                             if ($this->policy->allows($company, 'approve')) {
                                 $eligible->orWhere(fn (Builder $query) => $query->where('d.status', 'pending')->where('d.assignee', $user->id)->where('t.user_id', '<>', $user->id));
                             }
+                            if ($this->policy->allows($company, 'actual')) {
+                                $eligible->orWhere(fn (Builder $forms) => $forms->where('d.type', 'FPD')->whereIn('d.status', $tasks ? ['approved'] : ['approved', 'complete']));
+                            }
                             foreach (['issue' => 'awaiting_ticket', 'actual' => 'issued'] as $grant => $status) {
                                 if ($this->policy->allows($company, $grant)) {
                                     $eligible->orWhere('d.status', $status);
