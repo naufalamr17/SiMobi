@@ -14,7 +14,7 @@ class Itinerary
 {
     public const REASONS = ['PerDin', 'Cuti Roster', 'Onboarding', 'Onsite', 'Mutasi', 'Terminate'];
 
-    public function __construct(private Directory $directory, private Trips $trips, private Rules $rules, private RuleService $pricing) {}
+    public function __construct(private Directory $directory, private Trips $trips, private Rules $rules, private RuleService $pricing, private ApprovalMatrix $matrix) {}
 
     public function calculate(object $trip, object $company, object $version): array
     {
@@ -107,14 +107,16 @@ class Itinerary
                 $total += $leg['quote'];
             }
             foreach ($items as [$type,$amount,$leg]) {
-                $route = $type === 'Roster' ? [] : $this->pricing->route($settings, $type, $amount);
+                $context = ['reason' => $data['reason'], 'traveler' => $person['type'], 'branch' => $staff->branch, 'grade' => $person['grade'] ?? $staff->grade, 'position' => $staff->position, 'sponsor' => $employee ? null : $staff->nik, 'hotel' => $hotel ? 'Yes' : 'No'];
+                $approval = $type === 'Roster' ? null : $this->matrix->select($settings, $type, $amount, $context);
+                $route = $approval['route'] ?? [];
                 $eligible = $this->rules->team($company->id, 'approve', $staff->branch)->except($trip->user_id);
-                $this->check(! array_diff($route, $eligible->keys()->all()), "$field.type", "Check assigned reviewers for $type.");
+                $this->check(($type === 'Roster' || $route) && ! array_diff([...$route, ...array_filter($approval['substitutes'] ?? [])], $eligible->keys()->all()), "$field.type", "Check assigned reviewers for $type.");
                 $documents[] = [
                     'participant' => $person['id'], 'leg' => $leg['id'] ?? null, 'type' => $type, 'branch' => $staff->branch,
                     'traveler' => $person['name'], 'nik' => $person['nik'], 'departure' => isset($leg) ? substr($leg['depart'], 0, 10) : $data['start'],
                     'route' => json_encode($route), 'assignee' => $route[0] ?? null, 'status' => $route ? 'pending' : 'approved',
-                    'snapshot' => json_encode(compact('person', 'leg') + ['trip' => array_diff_key($data, ['people' => true]), 'region' => $settings['region'], 'rule' => $version->id], JSON_THROW_ON_ERROR), 'amount' => $amount,
+                    'snapshot' => json_encode(compact('person', 'leg', 'approval') + ['trip' => array_diff_key($data, ['people' => true]), 'region' => $settings['region'], 'rule' => $version->id], JSON_THROW_ON_ERROR), 'amount' => $amount,
                 ];
             }
         }

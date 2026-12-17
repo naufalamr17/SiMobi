@@ -25,6 +25,13 @@ class RuleController extends Controller
         return back()->with('notice', 'Rule version saved.');
     }
 
+    public function delegate(RuleRequest $request, int $company, int $document): RedirectResponse
+    {
+        $this->rules->delegate($request->user(), $company, $document, $request->validated());
+
+        return back()->with('notice', 'Current stage reassigned to the saved substitute.');
+    }
+
     public function toggle(Request $request, int $company): RedirectResponse
     {
         $this->rules->toggle($request->user(), $company);
