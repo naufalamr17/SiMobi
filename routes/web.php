@@ -45,6 +45,7 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/trips/{trip}/submit', [TripController::class, 'submit'])->name('trips.submit');
     Route::get('/companies/{company}/rules', [RuleController::class, 'index'])->name('rules.index');
     Route::post('/companies/{company}/rules', [RuleController::class, 'store'])->name('rules.store');
+    Route::post('/companies/{company}/rules/delegate/{document}', [RuleController::class, 'delegate'])->name('rules.delegate');
     Route::post('/companies/{company}/status', [RuleController::class, 'toggle'])->name('rules.status');
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
