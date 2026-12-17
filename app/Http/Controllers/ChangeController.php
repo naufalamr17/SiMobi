@@ -8,6 +8,7 @@ use App\Services\ChangeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** CHG-01–04 */
 class ChangeController extends Controller
@@ -17,6 +18,16 @@ class ChangeController extends Controller
     public function index(Request $request): View
     {
         return view('changes', $this->service->listing($request->user(), $request->routeIs('changes.review'), $request->integer('company')));
+    }
+
+    public function draft(ChangeRequest $request): array
+    {
+        return $this->service->draft($request->user(), $request->validated());
+    }
+
+    public function evidence(Request $request, int $change, int $proof): StreamedResponse
+    {
+        return $this->service->evidence($request->user(), $change, $proof);
     }
 
     public function store(ChangeRequest $request): RedirectResponse

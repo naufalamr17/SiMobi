@@ -146,3 +146,32 @@ test('declined allowance corrections preserve the original amount and allow resu
     $this->actingAs($this->owner)->post('/changes', $proposal)->assertSessionHasNoErrors();
     $this->assertDatabaseHas('change_requests', ['id' => 2, 'previous' => 1, 'status' => 'pending']);
 });
+
+test('a correction keeps private evidence across validation and only assigned reviewers may read it', function (): void {
+    $leg = $this->proposal['proposed']['people'][0]['legs'][0];
+    $upload = fn (string $id): array => ['leg' => $id, 'file' => UploadedFile::fake()->create('revised.pdf', 20, 'application/pdf')];
+    $this->postJson('/trips/1/evidence', $upload((string) Str::uuid()))->assertUnprocessable();
+    $proof = $this->postJson('/trips/1/evidence', $upload($leg['id']))->assertOk()->json('proof');
+    $this->get('/trips/1')->assertOk()->assertSee('Replace file');
+    $draft = ['record_type' => 'trip', 'record_id' => 1, 'revision' => 1];
+    $fields = ['proposed[people][0][legs][0][proof]' => (string) $proof, 'reason' => 'Updated offer'];
+    $version = $this->postJson('/changes/draft', $draft + compact('fields'))->assertOk()->json('version');
+    $this->postJson('/changes/draft', $draft + compact('fields'))->assertConflict();
+    $this->postJson('/changes/draft', $draft)->assertJsonPath('fields.reason', 'Updated offer')->assertJsonPath('version', $version);
+    $this->actingAs($this->reviewer)->postJson('/changes/draft', $draft)->assertForbidden();
+    $this->postJson('/trips/1/evidence', $upload($leg['id']))->assertForbidden();
+    $proposal = $this->proposal;
+    $proposal['proposed']['people'][0]['legs'][0]['proof'] = $proof;
+    $this->actingAs($this->owner)->post('/changes', $proposal)->assertSessionHasNoErrors();
+    $this->postJson('/changes/draft', $draft)->assertJsonPath('version', null);
+    $url = "/changes/1/evidence/$proof";
+    $this->get($url)->assertDownload();
+    $this->actingAs($this->reviewer)->get($url)->assertNotFound();
+    $this->actingAs(staffMember(2, ['admin']))->get($url)->assertNotFound();
+    $this->actingAs($this->admin)->get('/tasks/changes')->assertOk()->assertSee('Download evidence');
+    $this->get($url)->assertDownload();
+    $this->get('/changes/1/evidence/'.$leg['proof'])->assertNotFound();
+    $this->post('/changes/1', ['decision' => 'reject', 'reason' => 'Check dates'])->assertRedirect();
+    $this->get($url)->assertNotFound();
+    $this->actingAs($this->owner)->get($url)->assertDownload();
+});

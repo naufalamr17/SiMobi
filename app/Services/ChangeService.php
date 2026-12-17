@@ -10,7 +10,11 @@ use App\Repositories\Notices;
 use App\Repositories\Rules;
 use App\Repositories\Trips;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ChangeService
 {
@@ -74,6 +78,60 @@ class ChangeService
         return $profiles;
     }
 
+    private function draftKey(User $user, array $data): string
+    {
+        return implode(':', ['correction', $user->id, $data['record_type'], $data['record_id'], $data['revision'], $data['previous'] ?? 0]);
+    }
+
+    public function draft(User $user, array $data): array
+    {
+        $employee = $data['record_type'] === 'employee';
+        $id = (int) $data['record_id'];
+        $source = $employee ? $this->changes->employee($id) : $this->trips->get($id);
+        $company = $this->policy->require($user, $source->company_id, 'submit');
+        abort_unless($employee ? $company->employee_id === $id : ($source->user_id === $user->id && $source->status === 'submitted'), 403);
+        abort_unless($this->inScope($company, $employee ? $id : null, $employee ? null : $id), 403);
+        abort_unless($source->revision === (int) $data['revision'], 409);
+        $key = $this->draftKey($user, $data);
+
+        return Cache::lock($key.':lock', 10)->block(3, function () use ($data, $key): array {
+            $cached = Cache::get($key);
+            $draft = $cached ? decrypt($cached) : ['version' => null, 'fields' => []];
+            if (! isset($data['fields'])) {
+                return $draft;
+            }
+            abort_unless($draft['version'] === ($data['version'] ?? null), 409);
+            $fields = array_filter($data['fields'], fn (string $name): bool => $name === 'reason' || str_starts_with($name, 'proposed['), ARRAY_FILTER_USE_KEY);
+            $version = (string) Str::uuid();
+            Cache::put($key, encrypt(compact('version', 'fields')), now()->addDay());
+
+            return compact('version');
+        });
+    }
+
+    public function evidence(User $user, int $id, int $proof): StreamedResponse
+    {
+        $item = $this->changes->find($id);
+        $scope = $this->directory->memberships($user)->get($item->company_id);
+        abort_unless($scope && $item->trip_id && $this->inScope($scope, null, $item->trip_id), 404);
+        $owner = $item->user_id === $user->id && $this->policy->allows($scope, 'submit');
+        abort_unless($owner || (in_array($item->status, ['pending', 'fulfillment'], true) && $this->eligible($user, $item, $scope)), 404);
+        $original = decrypt($item->original);
+        $proposed = decrypt($item->proposed);
+        foreach (Arr::dot($proposed) as $field => $value) {
+            if (! preg_match('/^(people\.\d+(?:\.legs\.\d+)?)\.proof$/D', $field, $match) || (int) $value !== $proof || $value === Arr::get($original, $field)) {
+                continue;
+            }
+            $reference = Arr::get($proposed, $match[1].'.id');
+            $file = $this->trips->proof($item->trip_id, $reference, $proof);
+            abort_unless(Storage::disk('local')->exists($file->path), 404);
+            $this->directory->audit($scope->id, $user, 'change.evidence', compact('id', 'proof'));
+
+            return Storage::disk('local')->download($file->path, "$scope->code-change-$id-$proof.".pathinfo($file->path, PATHINFO_EXTENSION));
+        }
+        abort(404);
+    }
+
     public function propose(User $user, array $data): array
     {
         return $this->directory->transaction(function () use ($user, $data): array {
@@ -121,6 +179,8 @@ class ChangeService
             app(NoticeService::class)->review($scope, $key);
             $this->directory->audit($scope->id, $user, 'change.requested', compact('key', 'id', 'missing'));
 
+            Cache::forget($this->draftKey($user, $data));
+
             return ['id' => $key, 'status' => 'pending'];
         });
     }
@@ -128,7 +188,7 @@ class ChangeService
     private function travelers(array $original, array $proposed): array
     {
         $editable = ['name', 'organization', 'phone', 'none', 'pocket', 'meals', 'advance', 'transport', 'rental', 'hotel', 'lodging', 'hotel_price', 'checkin', 'checkout', 'leave', 'proof'];
-        $legFields = ['origin', 'destination', 'carrier', 'depart', 'arrive', 'zone', 'arrival_zone', 'gender', 'service', 'quote', 'remarks', 'proof'];
+        $legFields = ['origin', 'destination', 'carrier', 'depart', 'arrive', 'zone', 'arrival_zone', 'gender', 'service', 'quote', 'remarks', 'proof', 'reuse_leave'];
         $updated = $original;
         foreach ($proposed as $index => $person) {
             abort_unless(is_array($person) && isset($original[$index]) && ($person['id'] ?? null) === $original[$index]['id'], 422);
@@ -148,6 +208,12 @@ class ChangeService
                 }
                 if (! $allowed || (! is_scalar($value) && $value !== null)) {
                     throw ValidationException::withMessages(["proposed.people.$index.$path" => 'This field cannot be changed.']);
+                }
+                if ($field === 'proof') {
+                    abort_unless(is_numeric($value), 422);
+                    if ($path !== 'proof' && ! empty($before['legs'][$match[1]]['reuse_leave'])) {
+                        $updated[$index]['legs'][$match[1]]['reuse_leave'] = false;
+                    }
                 }
                 Arr::set($updated[$index], $path, $value);
             }
@@ -175,7 +241,7 @@ class ChangeService
         if ($document->leg) {
             $leg = array_search($document->leg, array_column($original['legs'], 'id'), true);
 
-            return $original['legs'][$leg] !== $changed['legs'][$leg];
+            return $original['legs'][$leg] !== $changed['legs'][$leg] || (! empty($original['legs'][$leg]['reuse_leave']) && ($original['proof'] ?? null) !== ($changed['proof'] ?? null));
         }
 
         return $document->type !== 'STPD' && Arr::except($original, 'legs') !== Arr::except($changed, 'legs');
