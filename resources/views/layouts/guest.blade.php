@@ -6,14 +6,20 @@
 <title>SiMobi · Staff access</title>
 @vite(['resources/css/app.css','resources/js/app.js'])
 </head>
-<body class="grid lg:grid-cols-2 min-h-screen">
-<section class="sky text-white p-7 sm:p-14 flex flex-col justify-between">
-    <div class="brand"><b>✈︎</b> SiMobi</div>
-    <div class="hidden lg:block">
-        <div class="text-emerald-200 font-semibold text-sm tracking-widest uppercase">Corporate travel</div>
-        <div class="text-6xl font-semibold tracking-tight leading-tight mt-5">System for<br>Integrated<br>Mobility<span class="text-emerald-300">.</span></div>
-    </div>
-    <div class="hidden lg:flex items-center gap-4 text-sm tracking-widest">MLP <div class="border-t border-dashed border-white/50 w-24"></div> EMAS</div>
-</section>
-<main class="w-full max-w-md mx-auto px-6 py-10 self-center">{{ $slot }}</main>
+<body class="guest-shell">
+<div class="guest-workspace">
+    <header class="guest-header">
+        <a class="brand" href="{{ route('login') }}"><b>✈︎</b><span>SiMobi</span></a>
+        <span class="guest-access-tag">Staff access</span>
+    </header>
+    <main class="guest-main">
+        <section class="guest-intro">
+            <div class="kicker">Corporate travel</div>
+            <h1>Your travel desk, all in one place.</h1>
+            <p>Sign in to manage company travel, requests, and the people behind every journey.</p>
+        </section>
+        <div class="guest-card">{{ $slot }}</div>
+    </main>
+    <footer class="guest-footer">MLP <span aria-hidden="true">·</span> EMAS</footer>
+</div>
 </body></html>

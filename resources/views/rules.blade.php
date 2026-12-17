@@ -79,7 +79,7 @@
         <h2>Conditional approvals</h2>
         <p>Leave a condition blank to include all values. Matching rules replace the default order above. The last reviewer signs.</p>
         <template x-for="(rule,i) in matrix">
-            <section class="border border-slate-300 rounded-xl p-4 my-4">
+            <section class="card my-4">
                 <div class="row justify-between">
                     <h3 x-text="'Rule '+(i+1)"></h3>
                     <button class="secondary" type="button" @click="matrix.splice(i,1)">Remove rule</button>

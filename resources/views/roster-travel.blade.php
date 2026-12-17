@@ -1,6 +1,6 @@
 <div class="grid gap-4 mt-4 md:grid-cols-2">
     @foreach($actual->travel as $direction=>$cost)
-        <div class="rounded-lg border border-slate-200 dark:border-slate-700 p-4">
+        <div class="card">
             <div class="row justify-between"><strong>{{ $direction }} travel</strong><span class="tag">{{ $cost['source'] }}</span></div>
             <p class="mt-2">{{ $cost['date'] ?: 'Date pending' }} · {{ is_null($cost['amount']) ? 'Price pending' : 'IDR '.number_format($cost['amount']) }}</p>
             @if($cost['references'])<small>Tickets #{{ $cost['references'] }}</small>@endif

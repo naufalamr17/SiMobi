@@ -8,52 +8,74 @@
 @vite(['resources/css/app.css','resources/js/app.js'])
 </head>
 <body x-data="{open:false}" @keydown.escape.window="open=false">
-<aside class="rail">
-    <div class="row justify-between"><div class="brand"><b>✈︎</b>SiMobi</div>
-        <button class="lg:hidden" @click="open=!open" :aria-expanded="open">Menu ☰</button>
-    </div>
-    <nav class="mt-6 lg:block" x-cloak :class="open?'block':'hidden'">
-        @foreach(['dashboard'=>'Dashboard','trips.index'=>'My Requests','tasks.index'=>'My Tasks','changes.index'=>'My Changes','records.index'=>'Travel records','profile.edit'=>'My Profile'] as $route=>$label)
-            @if(Route::has($route))<a href="{{ route($route) }}" @if(request()->routeIs($route) && !($route==='tasks.index' && request('status')==='pending')) aria-current="page" @endif>{{ $label }}</a>@endif
-            @if($route==='tasks.index' && $companies->contains(fn($scope)=>in_array('approve',$scope->permissions) && $scope->linked))
-            <a href="{{ route('tasks.index',['status'=>'pending']) }}" @if(request()->routeIs('tasks.index') && request('status')==='pending') aria-current="page" @endif>My Approvals</a>
-            @endif
-        @endforeach
-        <details class="px-3 py-2 text-sm text-slate-200">
-            <summary>Travel modules</summary>
-            @foreach(['STPD'=>'Surat Tugas','FPD'=>'FPD','Hotel'=>'Hotel','Flight'=>'Ticket Request','Rail'=>'Train Request'] as $type=>$label)
-                <a href="{{ route('records.index',['type'=>$type]) }}">{{ $label }}</a>
-            @endforeach
-        </details>
-        @if($companies->contains(fn($c)=>in_array('docs',$c->permissions)))
-            <a href="{{ route('api.documentation') }}">API documentation</a>
-        @endif
-        @if(auth()->user()->can_create_company || $companies->contains(fn($c)=>in_array('admin',$c->permissions)))
-            <a href="{{ route('companies.index') }}">Manage Companies</a>
-        @endif
-        @foreach($companies as $scope)
-            <div class="text-xs mt-6 mb-1 text-emerald-300 tracking-widest uppercase">{{ $scope->code }}</div>
-            @if(in_array('admin',$scope->permissions) && in_array('*',$scope->branches))
-                <a href="{{ route('staff.index',$scope->id) }}">Staff access</a>
-            @endif
-            @foreach(['employees.index'=>['maintain','Employees'],'rules.index'=>['admin','Travel rules'],'roster.index'=>['maintain','Actual Roster'],'reports.index'=>['reports','Reports & RAB']] as $route=>[$grant,$label])
-                @if(Route::has($route) && app(App\Policies\CompanyPolicy::class)->allows($scope,$grant))
-                    <a href="{{ route($route,$scope->id) }}">{{ $label }}</a>
+<header class="topbar">
+    <div class="topbar-inner">
+        <div class="topbar-main">
+            <a class="brand" href="{{ route('dashboard') }}"><b>✈︎</b><span>SiMobi</span></a>
+            <nav id="app-navigation" class="app-nav" aria-label="Main navigation" x-cloak :class="open ? 'is-open' : ''">
+                @foreach(['dashboard'=>'Dashboard','trips.index'=>'Requests','tasks.index'=>'Tasks','changes.index'=>'Changes','records.index'=>'Travel records'] as $route=>$label)
+                    @if(Route::has($route))
+                        <a href="{{ route($route) }}" @if(request()->routeIs($route) && !($route==='tasks.index' && request('status')==='pending')) aria-current="page" @endif>{{ $label }}</a>
+                    @endif
+                    @if($route==='tasks.index' && $companies->contains(fn($scope)=>in_array('approve',$scope->permissions) && $scope->linked))
+                        <a href="{{ route('tasks.index',['status'=>'pending']) }}" @if(request()->routeIs('tasks.index') && request('status')==='pending') aria-current="page" @endif>Approvals</a>
+                    @endif
+                @endforeach
+
+                <details class="nav-dropdown-menu">
+                    <summary>Modules</summary>
+                    <div class="nav-dropdown">
+                        @foreach(['STPD'=>'Surat Tugas','FPD'=>'FPD','Hotel'=>'Hotel','Flight'=>'Ticket Request','Rail'=>'Train Request'] as $type=>$label)
+                            <a href="{{ route('records.index',['type'=>$type]) }}">{{ $label }}</a>
+                        @endforeach
+                        @if($companies->contains(fn($company)=>in_array('docs',$company->permissions)))
+                            <a href="{{ route('api.documentation') }}">API documentation</a>
+                        @endif
+                        @if(auth()->user()->can_create_company || $companies->contains(fn($company)=>in_array('admin',$company->permissions)))
+                            <a href="{{ route('companies.index') }}">Manage Companies</a>
+                        @endif
+                    </div>
+                </details>
+                @if($companies->isNotEmpty())
+                    <details class="nav-dropdown-menu">
+                        <summary>Workspace</summary>
+                        <div class="nav-dropdown">
+                            @foreach($companies as $scope)
+                                <section class="nav-company">
+                                    <div class="nav-dropdown-heading">{{ $scope->code }}</div>
+                                    @if(in_array('admin',$scope->permissions) && in_array('*',$scope->branches))
+                                        <a href="{{ route('staff.index',$scope->id) }}">Staff access</a>
+                                    @endif
+                                    @foreach(['employees.index'=>['maintain','Employees'],'rules.index'=>['admin','Travel rules'],'roster.index'=>['maintain','Actual Roster'],'reports.index'=>['reports','Reports & RAB']] as $route=>[$grant,$label])
+                                        @if(Route::has($route) && app(App\Policies\CompanyPolicy::class)->allows($scope,$grant))
+                                            <a href="{{ route($route,$scope->id) }}">{{ $label }}</a>
+                                        @endif
+                                    @endforeach
+                                </section>
+                            @endforeach
+                        </div>
+                    </details>
                 @endif
-            @endforeach
-        @endforeach
-        <form method="post" action="{{ route('logout') }}" class="mt-8 px-3">@csrf<button>Sign out</button></form>
-    </nav>
-</aside>
-<div class="lg:ml-60">
-    <header class="row justify-between px-5 sm:px-10 py-5" style="border-bottom:1px solid var(--line)">
-        <small>{{ now('Asia/Jakarta')->format('D, d M Y') }}</small>
-        <a href="{{ route('profile.edit') }}">{{ auth()->user()->name }}</a>
-    </header>
-    <main class="max-w-7xl mx-auto p-4 sm:p-10">
-        @if(session('notice'))<div role="status" class="card">{{ session('notice') }}</div>@endif
-        @if($errors->any())<div class="card text-rose-600 dark:text-rose-300" role="alert">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>@endif
-        {{ $slot }}
-    </main>
-</div>
+            </nav>
+            <button class="menu-toggle" type="button" @click="open=!open" :aria-expanded="open" aria-controls="app-navigation">
+                Menu <span aria-hidden="true">☰</span>
+            </button>
+            <div class="account-tools">
+                <a class="account-link" href="{{ route('profile.edit') }}">
+                    <span class="account-avatar" aria-hidden="true">{{ Str::upper(Str::substr(auth()->user()->name, 0, 1)) }}</span>
+                    <span class="account-name">{{ auth()->user()->name }}</span>
+                </a>
+                <form method="post" action="{{ route('logout') }}">
+                    @csrf
+                    <button class="signout-button" type="submit">Sign out</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</header>
+<main class="page-container">
+    @if(session('notice'))<div role="status" class="flash-notice">{{ session('notice') }}</div>@endif
+    @if($errors->any())<div class="card text-rose-600 dark:text-rose-300" role="alert">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>@endif
+    {{ $slot }}
+</main>
 </body></html>
