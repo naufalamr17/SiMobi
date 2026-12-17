@@ -38,7 +38,7 @@ class Itinerary
             'people.*.legs.*.destination' => 'required|string|max:120', 'people.*.legs.*.carrier' => 'required|string|max:120',
             'people.*.legs.*.depart' => 'required|date_format:Y-m-d\\TH:i', 'people.*.legs.*.arrive' => 'required|date_format:Y-m-d\\TH:i',
             'people.*.legs.*.service' => 'required|in:Direct,Connecting', 'people.*.legs.*.quote' => "required|$idr",
-            'people.*.legs.*.remarks' => 'nullable|string|max:500', 'people.*.legs.*.proof' => 'nullable|integer',
+            'people.*.legs.*.reuse_leave' => 'sometimes|boolean', 'people.*.legs.*.remarks' => 'nullable|string|max:500', 'people.*.legs.*.proof' => 'nullable|integer',
             'people.*.legs.*.gender' => 'required|in:Male,Female', 'people.*.legs.*.zone' => 'required|timezone', 'people.*.legs.*.arrival_zone' => 'required|timezone',
         ])->validate();
         $days = (int) CarbonImmutable::parse($data['start'])->diffInDays($data['end']) + 1;
@@ -93,6 +93,7 @@ class Itinerary
                 $this->proof($trip, $person, $field);
                 $plan = $rate['roster'];
                 $items[] = ['Roster', $plan, null];
+                $this->check($person['leave'] !== 'Plane' || ! empty($person['legs']), "$field.legs", 'Add the roster flight.');
                 $this->check($person['leave'] === 'Plane' || ! $person['legs'], "$field.leave", 'Only Plane allows flight details.');
             } else {
                 $this->check(count($person['legs']) > 0, "$field.legs", 'Add travel details.');
@@ -102,7 +103,13 @@ class Itinerary
                 $key = "$field.legs.$j";
                 $this->check(! $leave || $leg['type'] === 'Flight', "$key.type", 'Select a flight for roster leave.');
                 $this->check(CarbonImmutable::parse($leg['arrive'], $leg['arrival_zone'])->gt(CarbonImmutable::parse($leg['depart'], $leg['zone'])), "$key.arrive", 'Arrival must follow departure.');
-                $this->proof($trip, $leg, $key);
+                if ($leave && ! empty($leg['reuse_leave'])) {
+                    $leg['proof'] = $person['proof'];
+                    $leg['proof_owner'] = $person['id'];
+                } else {
+                    unset($leg['proof_owner']);
+                    $this->proof($trip, $leg, $key);
+                }
                 $items[] = [$leg['type'], (int) $leg['quote'], $leg];
                 $total += $leg['quote'];
             }
