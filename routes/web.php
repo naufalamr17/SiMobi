@@ -29,6 +29,9 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/changes', [ChangeController::class, 'index'])->name('changes.index');
     Route::get('/tasks/changes', [ChangeController::class, 'index'])->name('changes.review');
     Route::post('/changes', [ChangeController::class, 'store'])->name('changes.store');
+    Route::post('/changes/draft', [ChangeController::class, 'draft'])->name('changes.draft');
+    Route::get('/changes/{change}/evidence/{proof}', [ChangeController::class, 'evidence'])->name('changes.evidence');
+    Route::post('/trips/{trip}/evidence', [TripController::class, 'upload'])->name('changes.upload');
     Route::post('/changes/{change}', [ChangeController::class, 'decide'])->name('changes.decide');
     Route::post('/tasks/{document}/actual', [TaskController::class, 'actual'])->whereNumber('document')->name('tasks.actual');
     Route::post('/tasks/{document}/link', [TaskController::class, 'link'])->whereNumber('document')->name('tickets.link');

@@ -13,7 +13,8 @@
                 <thead><tr><th>Field</th><th>Current at submission</th><th>Proposed</th></tr></thead>
                 @foreach(Arr::dot($item->proposed) as $field=>$value)
                     @continue(data_get($item->original,$field)===$value)
-                    <tr><td>{{ $field }}</td><td>{{ data_get($item->original,$field) }}</td><td>{{ $value }}</td></tr>
+                    <tr><td>{{ Str::headline(str_replace('.',' ',$field)) }}</td><td>{{ data_get($item->original,$field) }}</td>
+                        <td>@if(str_ends_with($field,'.proof') && $value)<a href="{{ route('changes.evidence',[$item->id,$value]) }}">Download evidence #{{ $value }}</a>@else{{ is_bool($value)?($value?'Yes':'No'):$value }}@endif</td></tr>
                 @endforeach
             </table></div>
             @foreach($item->corrections??[] as $correction)

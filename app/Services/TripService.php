@@ -104,11 +104,21 @@ class TripService
         return $item;
     }
 
-    public function upload(User $user, int $id, string $leg, UploadedFile $file): int
+    public function upload(User $user, int $id, string $leg, UploadedFile $file, bool $change = false): int
     {
         $trip = $this->owned($user, $id);
         $this->active($user, $trip->company_id);
-        abort_if($trip->status !== 'draft', 409);
+        abort_unless($trip->status === ($change ? 'submitted' : 'draft'), 409);
+        if ($change) {
+            $permitted = false;
+            foreach ($trip->payload['people'] as $person) {
+                if (($trip->reason === 'Cuti Roster' && $person['id'] === $leg) || in_array($leg, array_column($person['legs'], 'id'), true)) {
+                    $permitted = true;
+                    break;
+                }
+            }
+            abort_unless($permitted, 422);
+        }
         $path = $file->store("companies/$trip->company_id/trips/$id", 'local') ?: abort(503);
 
         return $this->directory->save('proofs', ['trip_id' => $id, 'leg' => $leg, 'path' => $path, 'name' => mb_substr($file->getClientOriginalName(), 0, 240)]);

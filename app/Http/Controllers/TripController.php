@@ -48,7 +48,7 @@ class TripController extends Controller
 
     public function upload(TripRequest $request, int $trip): array
     {
-        return ['proof' => $this->service->upload($request->user(), $trip, $request->validated('leg'), $request->validated('file'))];
+        return ['proof' => $this->service->upload($request->user(), $trip, $request->validated('leg'), $request->validated('file'), $request->routeIs('changes.upload'))];
     }
 
     public function submit(TripRequest $request, int $trip): array
