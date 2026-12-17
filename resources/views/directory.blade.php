@@ -15,6 +15,12 @@
         @endunless
         <div class="row"><button class="btn">Search</button><a href="{{ url()->current() }}">Reset</a></div>
     </form>
+    @if($staff)
+        @include('employee-batch')
+        @if(in_array('export',$company->permissions))
+            <a class="secondary mb-5" href="{{ route('employees.export',[$company->id]+request()->only('q')) }}">Export filtered employees</a>
+        @endif
+    @endif
     @forelse($rows as $row)
         <details class="card" @if($errors->any() && old('_key')==($row->id??0)) open @endif>
             <summary>{{ $row ? ($staff ? "$row->nik · $row->name · $row->branch" : "$row->code · $row->legal_name") : ($staff?'+ Add employee':'+ Create company') }}

@@ -2,6 +2,7 @@
     <div class="kicker">{{ $company->legal_name }}</div>
     <h1>Staff access</h1>
     <p class="mb-5">Use a verified work email and employee NIK. New accounts set their password through password recovery.</p>
+    @if($employees->isEmpty()) @include('employee-batch') @endif
     <datalist id="employees">@foreach($employees as $employee)<option value="{{ $employee->nik }}">{{ $employee->name }} · {{ $employee->branch }}</option>@endforeach</datalist>
     @foreach($members->prepend(null) as $member)
         <details class="card" @if($errors->any() && old('email')===$member?->email) open @endif>
