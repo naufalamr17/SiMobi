@@ -66,7 +66,9 @@ class LinkedTicketService
                 $this->directory->save('documents', ['status' => 'replaced', 'revision' => $original->revision + 1], $id);
             }
             $this->directory->save('trips', ['revision' => $trip->revision + 1, 'planned' => $trip->planned + $data['quote'] - ($kind === 'return' ? 0 : $original->amount)], $trip->id);
-            $this->directory->audit($company->id,$user,'ticket.'.$kind,compact('id','new','reason'));
+            $this->directory->audit($company->id, $user, 'ticket.'.$kind, compact('id', 'new', 'reason'));
+
+            app(NoticeService::class)->document($company->id, $new);
 
             return $new;
         });

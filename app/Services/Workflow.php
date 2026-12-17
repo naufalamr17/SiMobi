@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\User;
 use App\Repositories\Directory;
+use App\Repositories\Notices;
 use App\Repositories\Trips;
 use App\Repositories\WorkQueue;
 use Illuminate\Support\Facades\Storage;
@@ -105,6 +106,10 @@ class Workflow
                 abort(403);
             }
             $this->directory->save('documents', $update, $id);
+            app(NoticeService::class)->document($document->company_id, $id);
+            if (in_array($decision, ['reject', 'issue'], true)) {
+                app(Notices::class)->add($document->company_id, $trip->user_id, 'Travel update', "$id-$document->revision", 'trips.show', [$trip->id]);
+            }
             $this->directory->save('decisions', [
                 'document_id' => $id, 'user_id' => $user->id, 'revision' => $document->revision, 'stage' => $document->stage,
                 'decision' => $decision, 'remarks' => $data['remarks'] ?? null, 'detail' => $data['detail'] ?? null,

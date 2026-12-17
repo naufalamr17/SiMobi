@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Policies\CompanyPolicy;
 use App\Repositories\Changes;
 use App\Repositories\Directory;
+use App\Repositories\Notices;
 use App\Repositories\Rules;
 use App\Repositories\Trips;
 use Illuminate\Validation\ValidationException;
@@ -105,6 +106,7 @@ class ChangeService
                 $column => $id, 'company_id' => $scope->id, 'user_id' => $user->id, 'reason' => $data['reason'], 'revision' => $source->revision,
                 'original' => encrypt(array_intersect_key($current, $proposed)), 'proposed' => encrypt($proposed), 'unassigned' => $missing, 'previous' => $data['previous'] ?? null,
             ]);
+            app(NoticeService::class)->review($scope, $key);
             $this->directory->audit($scope->id, $user, 'change.requested', compact('key', 'id', 'missing'));
 
             return ['id' => $key, 'status' => 'pending'];
@@ -148,6 +150,7 @@ class ChangeService
                 $status = $decision === 'fulfill' ? 'fulfilled' : $this->apply($item, $decision);
             }
             $this->directory->save('change_requests', ['status' => $status, 'reviewer' => $user->id, 'explanation' => $data['reason'] ?? null], $id);
+            app(Notices::class)->add($scope->id, $item->user_id, 'Change update', "$id-$status", 'changes.index');
             $this->directory->audit($scope->id, $user, 'change.'.$status, compact('id', 'data'));
 
             return compact('id', 'status');
@@ -185,8 +188,8 @@ class ChangeService
             }
             $this->directory->save('documents', $new + ['revision' => $doc->revision + 1, 'stage' => 0], $doc->id);
         }
-        $this->directory->save('trips',['revision' => $trip->revision + 1, 'payload' => json_encode($trip->payload), 'destination' => $trip->payload['destination'],
-            'departure' => $trip->payload['start'], 'planned' => $result['total'], 'travel_rule_id' => $version->id],$source->id);
+        $this->directory->save('trips', ['revision' => $trip->revision + 1, 'payload' => json_encode($trip->payload), 'destination' => $trip->payload['destination'],
+            'departure' => $trip->payload['start'], 'planned' => $result['total'], 'travel_rule_id' => $version->id], $source->id);
 
         return $fulfillment ? 'fulfillment' : 'approved';
     }

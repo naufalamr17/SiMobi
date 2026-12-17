@@ -105,13 +105,14 @@ class TripService
                 if (in_array($type, ['STPD', 'FPD'], true)) {
                     $numbers[$type] ??= $this->trips->number($company, $version->settings, $type);
                 }
-                $this->directory->save('documents', $document + ['trip_id' => $id]);
+                $key = $this->directory->save('documents', $document + ['trip_id' => $id]);
+                app(NoticeService::class)->document($company->id, $key);
             }
             $this->directory->save('trips', [
                 'status' => 'submitted', 'submitted_at' => now(), 'numbers' => json_encode($numbers), 'travel_rule_id' => $version->id,
                 'planned' => $result['total'], 'destination' => $trip->payload['destination'], 'departure' => $trip->payload['start'], 'reason' => $trip->payload['reason'],
             ], $id);
-            $this->directory->audit($company->id,$user,'trip.submitted',compact('id','numbers'));
+            $this->directory->audit($company->id, $user, 'trip.submitted', compact('id', 'numbers'));
 
             return ['receipt' => $id];
         });
