@@ -14,7 +14,10 @@
     </div>
     <nav class="mt-6 lg:block" x-cloak :class="open?'block':'hidden'">
         @foreach(['dashboard'=>'Dashboard','trips.index'=>'My Requests','tasks.index'=>'My Tasks','changes.index'=>'My Changes','records.index'=>'Travel records','profile.edit'=>'My Profile'] as $route=>$label)
-            @if(Route::has($route))<a href="{{ route($route) }}" @if(request()->routeIs($route)) aria-current="page" @endif>{{ $label }}</a>@endif
+            @if(Route::has($route))<a href="{{ route($route) }}" @if(request()->routeIs($route) && !($route==='tasks.index' && request('status')==='pending')) aria-current="page" @endif>{{ $label }}</a>@endif
+            @if($route==='tasks.index' && $companies->contains(fn($scope)=>in_array('approve',$scope->permissions) && $scope->linked))
+            <a href="{{ route('tasks.index',['status'=>'pending']) }}" @if(request()->routeIs('tasks.index') && request('status')==='pending') aria-current="page" @endif>My Approvals</a>
+            @endif
         @endforeach
         <details class="px-3 py-2 text-sm text-slate-200">
             <summary>Travel modules</summary>

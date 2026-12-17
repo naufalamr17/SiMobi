@@ -26,3 +26,15 @@ test('assigned users decide once and issue rail with an explicit zero actual', f
     $this->actingAs($owner)->get("$url/file/ticket")->assertDownload();
     $this->actingAs($outside)->get("$url/file/ticket")->assertNotFound();
 });
+
+test('requesters see the assigned reviewer while only the current reviewer can decide', function (): void {
+    $owner = staffMember(1, ['admin', 'reports', 'approve', 'submit']);
+    $reviewer = staffMember(1, ['approve']);
+    $ticket = assignedTicket($owner, $reviewer);
+    $this->actingAs($owner)->get('/records')->assertOk()->assertSee($reviewer->name);
+    $this->get('/tasks?status=pending')->assertSee('My Approvals')->assertDontSee('Passenger');
+    $this->get("/tasks/$ticket")->assertSee('A separate reviewer must decide it.')->assertDontSee('value="approve"', false);
+    $this->post("/tasks/$ticket", ['revision' => 1, 'decision' => 'approve'])->assertForbidden();
+    $this->actingAs($reviewer)->get('/tasks?status=pending')->assertSee('Assigned to you')->assertSee('Passenger');
+    $this->get("/tasks/$ticket")->assertSee('value="approve"', false);
+});

@@ -4,6 +4,16 @@
     <h1>{{ $document->type }} · {{ $document->traveler }}</h1>
     <div class="card">
         <div class="row justify-between"><span class="tag">{{ Str::headline($document->status) }}</span><strong>IDR {{ number_format($document->amount) }}</strong></div>
+        @if($document->status==='pending')
+            <div class="mt-4 text-sm">
+                <strong>Stage {{ $document->stage+1 }} · {{ $canAct?'Assigned to you':'Reviewer · '.($document->reviewer_name??'Unassigned') }}</strong>
+                @if($document->user_id===auth()->id())
+                    <p>You submitted this request. A separate reviewer must decide it.</p>
+                @elseif(!$canAct)
+                    <p>Only the assigned reviewer can approve or reject this stage.</p>
+                @endif
+            </div>
+        @endif
         <h2 class="mt-4">{{ $document->destination }} · {{ $document->departure }}</h2>
         <p>{{ json_decode($document->payload)->purpose }}</p>
         @isset($snapshot['legacy'])
