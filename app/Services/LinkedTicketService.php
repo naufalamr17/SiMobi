@@ -60,6 +60,7 @@ class LinkedTicketService
             $path = $file->store("companies/$company->id/trips/$trip->id", 'local') ?: abort(503);
             $proof = $this->directory->save('proofs', ['leg' => $uuid, 'trip_id' => $trip->id, 'path' => $path, 'name' => mb_substr($file->getClientOriginalName(), 0, 240)]);
             $snapshot['leg'] = array_replace($snapshot['leg'], collect($data)->except(['kind', 'reason', 'revision', 'proof'])->all(), ['proof' => $proof, 'id' => $uuid]);
+            unset($snapshot['leg']['proof_owner'],$snapshot['leg']['reuse_leave']);
             $snapshot['rule'] = $version->id;
             $new = $this->directory->save('documents', [
                 'trip_id' => $trip->id, 'type' => $original->type, 'branch' => $original->branch, 'participant' => $original->participant, 'leg' => $uuid,

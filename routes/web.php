@@ -40,6 +40,8 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/trips', [TripController::class, 'index'])->name('trips.index');
     Route::post('/trips', [TripController::class, 'create'])->name('trips.create');
     Route::get('/trips/{trip}', [TripController::class, 'show'])->whereNumber('trip')->name('trips.show');
+    Route::get('/trips/{trip}/session', [TripController::class, 'session'])->name('trips.session');
+    Route::post('/trips/{trip}/copy', [TripController::class, 'copy'])->middleware('throttle:10,1')->name('trips.copy');
     Route::put('/trips/{trip}', [TripController::class, 'save'])->name('trips.save');
     Route::post('/trips/{trip}/proof', [TripController::class, 'upload'])->name('trips.upload');
     Route::post('/trips/{trip}/submit', [TripController::class, 'submit'])->name('trips.submit');

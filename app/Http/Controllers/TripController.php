@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\TripRequest;
 use App\Services\TripService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -26,6 +27,18 @@ class TripController extends Controller
     public function show(Request $request, int $trip): View
     {
         return view('trip', $this->service->detail($request->user(), $trip));
+    }
+
+    public function session(Request $request, int $trip): JsonResponse
+    {
+        $source = $this->service->owned($request->user(), $trip);
+
+        return response()->json(['csrf' => csrf_token(), 'revision' => $source->revision, 'status' => $source->status])->header('Cache-Control', 'no-store');
+    }
+
+    public function copy(TripRequest $request, int $trip): array
+    {
+        return ['url' => route('trips.show', $this->service->copy($request->user(), $trip, $request->validated()))];
     }
 
     public function save(TripRequest $request, int $trip): array

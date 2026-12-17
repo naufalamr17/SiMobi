@@ -64,7 +64,7 @@ class Workflow
         } else {
             $item = $snapshot['leg'] ?? $snapshot['person'];
             abort_unless(! empty($item['proof']), 404);
-            $path = $this->trips->proof($document->trip_id, $item['id'], $item['proof'])->path;
+            $path = $this->trips->proof($document->trip_id, $item['proof_owner'] ?? $item['id'], $item['proof'])->path;
         }
         abort_unless($path && Storage::disk('local')->exists($path), 404);
         $this->directory->audit($company->id, $user, 'file.download', compact('id', 'kind'));

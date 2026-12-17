@@ -73,6 +73,37 @@ class TripService
         });
     }
 
+    public function copy(User $user, int $sourceId, array $data): int
+    {
+        return $this->directory->transaction(function () use ($user, $sourceId, $data): int {
+            $source = $this->owned($user, $sourceId, true);
+            abort_unless($source->status === 'draft' && (int) $data['revision'] < $source->revision, 409);
+            $copy = $this->create($user, $source->company_id);
+            $payload = $data['payload'];
+            foreach ($payload['people'] as $index => $person) {
+                $payload['people'][$index] = $this->copyProof($sourceId, $copy, $person);
+                foreach ($person['legs'] ?? [] as $legIndex => $leg) {
+                    $payload['people'][$index]['legs'][$legIndex] = $this->copyProof($sourceId, $copy, $leg);
+                }
+            }
+            $this->directory->save('trips', ['revision' => 1, 'payload' => json_encode($payload, JSON_THROW_ON_ERROR)], $copy);
+            $this->directory->audit($source->company_id, $user, 'draft.copied', compact('sourceId', 'copy'));
+
+            return $copy;
+        });
+    }
+
+    private function copyProof(int $source, int $copy, array $item): array
+    {
+        if (isset($item['proof'])) {
+            abort_unless(is_string($item['id'] ?? null) && is_numeric($item['proof']), 422);
+            $proof = $this->trips->proof($source, $item['id'], (int) $item['proof']);
+            $item['proof'] = $this->directory->save('proofs', ['trip_id' => $copy, 'leg' => $proof->leg, 'path' => $proof->path, 'name' => $proof->name]);
+        }
+
+        return $item;
+    }
+
     public function upload(User $user, int $id, string $leg, UploadedFile $file): int
     {
         $trip = $this->owned($user, $id);

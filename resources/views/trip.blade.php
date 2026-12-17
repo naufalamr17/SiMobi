@@ -21,7 +21,7 @@
     @else
         <h1>Travel submission</h1>
         <form x-data="trip(@js($trip->payload),{{ $trip->revision }},@js(route('trips.show',$trip->id)),@js($employees))" @submit.prevent="submit" x-ref="form" tabindex="-1">
-            <fieldset :disabled="busy">
+            <fieldset :disabled="busy" x-cloak>
                 <div class="card">
                     <h2>Itinerary</h2>
                     <div class="fields">
@@ -37,8 +37,13 @@
                     <section class="card" :id="'people.'+i" tabindex="-1">
                         <div class="row justify-between">
                             <h2 x-text="'Traveler '+(i+1)"></h2>
-                            <button type="button" class="danger" @click="payload.people.splice(i,1)">Remove traveler</button>
+                            <div class="row">
+                                <button type="button" class="secondary" @click="toggle(person)" :aria-expanded="!collapsed[person.id]" x-text="collapsed[person.id]?'Edit details':'Collapse'"></button>
+                                <button type="button" class="danger" @click="payload.people.splice(i,1); errors={}">Remove traveler</button>
+                            </div>
                         </div>
+                        <p class="my-2" x-text="summary(person,i)"></p>
+                        <div x-show="!collapsed[person.id]">
                         <div class="fields">
                             <label>Type<select x-model="person.type"><option>Employee</option><option>Guest</option><option>Vendor</option><option>Onboarding</option></select></label>
                             <label x-show="person.type==='Employee'">Employee NIK<input list="staff" x-model="person.nik" :id="'people.'+i+'.nik'"></label>
@@ -55,7 +60,7 @@
                             <div class="fields">
                                 <label>Other transport<select x-model="person.transport"><option value="">Air or rail only</option><option>Public transport</option><option>Rental vehicle</option><option>Company vehicle</option><option>Other</option></select></label>
                                 <label x-show="person.transport==='Rental vehicle'">Rental IDR<input type="number" x-model="person.rental"></label>
-                                <label>Lodging<select x-model="person.lodging"><option value="">None</option><option>Hotel</option><option>Guest house</option><option>Mess</option><option>Other</option></select></label>
+                                <label>Lodging<select x-model="person.lodging" @change="if ($event.target.value==='Hotel') {person.checkin ||= payload.start; person.checkout ||= payload.end}"><option value="">None</option><option>Hotel</option><option>Guest house</option><option>Mess</option><option>Other</option></select></label>
                                 <label x-show="person.lodging==='Hotel'">Hotel name<input type="text" x-model="person.hotel" :id="'people.'+i+'.hotel'"></label>
 <label x-show="person.lodging==='Hotel'">Check-in<input type="date" x-model="person.checkin" :id="'people.'+i+'.checkin'"></label>
 <label x-show="person.lodging==='Hotel'">Check-out<input type="date" x-model="person.checkout" :id="'people.'+i+'.checkout'"></label>
@@ -69,8 +74,13 @@
                             </div>
                         </div>
                         <div x-show="payload.reason==='Cuti Roster'" class="fields">
-                            <label>Leave travel<select x-model="person.leave"><option value="">Select</option><option>Plane</option><option>Reimbursement</option><option>Non Transportation</option></select></label>
-                            <label>Leave proof<input type="file" @change="upload(person,$event.target)"><small x-text="person.filename"></small></label>
+                            <label>Leave travel<select x-model="person.leave" @change="if ($event.target.value==='Plane' && !person.legs.length) addLeg(person,'Flight')"><option value="">Select</option><option>Plane</option><option>Reimbursement</option><option>Non Transportation</option></select></label>
+                            <div><label>Leave proof<input type="file" accept=".pdf,.png,.jpg,.jpeg" :id="'people.'+i+'.proof'" @change="upload(person,$event.target)"><small x-text="person.filename"></small></label>
+                                        <div role="alert" x-show="failedUploads[person.id]" x-cloak>
+                                            <p x-text="failedUploads[person.id]"></p>
+                                            <button type="button" class="secondary" @click="upload(person,document.getElementById('people.'+i+'.proof'))">Retry upload</button>
+                                            <button type="button" class="secondary" @click="delete failedUploads[person.id];document.getElementById('people.'+i+'.proof').value=''">Dismiss</button>
+                                        </div></div>
                         </div>
                         <template x-for="(leg,j) in person.legs" :key="leg.id">
                             <div class="mt-5 py-5 border-t border-slate-400/30">
@@ -85,13 +95,23 @@
 <label>Arrival time zone<input type="text" x-model="leg.arrival_zone" :id="'people.'+i+'.legs.'+j+'.arrival_zone'"></label>
 <label>Quote IDR<input type="number" x-model="leg.quote" :id="'people.'+i+'.legs.'+j+'.quote'"></label>
 <label>Remarks<input type="text" x-model="leg.remarks" :id="'people.'+i+'.legs.'+j+'.remarks'"></label>
-                                    <label>Gender<select x-model="leg.gender"><option value="">Select</option><option>Male</option><option>Female</option></select></label>
+                                    <label>Gender<select x-model="leg.gender" :id="'people.'+i+'.legs.'+j+'.gender'"><option value="">Select</option><option>Male</option><option>Female</option></select></label>
                                     <label>Service<select x-model="leg.service"><option>Direct</option><option>Connecting</option></select></label>
-                                    <label>Proof · PDF, JPG or PNG up to 2 MiB<input type="file" @change="upload(leg,$event.target)"><small x-text="leg.filename"></small></label>
+                                    <label x-show="payload.reason==='Cuti Roster' && !!person.proof"><input type="checkbox" x-model="leg.reuse_leave"> Use this traveler's leave proof</label>
+                                    <div x-show="!(payload.reason==='Cuti Roster' && person.proof && leg.reuse_leave)"><label>Proof · PDF, JPG or PNG up to 2 MiB<input type="file" accept=".pdf,.png,.jpg,.jpeg" :id="'people.'+i+'.legs.'+j+'.proof'" @change="upload(leg,$event.target)"><small x-text="leg.filename"></small></label>
+                                        <div role="alert" x-show="failedUploads[leg.id]" x-cloak>
+                                            <p x-text="failedUploads[leg.id]"></p>
+                                            <button type="button" class="secondary" @click="upload(leg,document.getElementById('people.'+i+'.legs.'+j+'.proof'))">Retry upload</button>
+                                            <button type="button" class="secondary" @click="delete failedUploads[leg.id];document.getElementById('people.'+i+'.legs.'+j+'.proof').value=''">Dismiss</button>
+                                        </div></div>
                                 </div>
                             </div>
                         </template>
-                        <div class="row mt-4"><button class="secondary" type="button" @click="addLeg(person,'Flight')">+ Flight</button><button class="secondary" type="button" @click="addLeg(person,'Rail')">+ Rail</button></div>
+                        <div class="row mt-4" x-show="payload.reason!=='Cuti Roster'||person.leave==='Plane'">
+                            <button class="secondary" type="button" @click="addLeg(person,'Flight')">+ Flight</button>
+                            <button class="secondary" type="button" x-show="payload.reason!=='Cuti Roster'" @click="addLeg(person,'Rail')">+ Rail</button>
+                        </div>
+                        </div>
                     </section>
                 </template>
                 <button type="button" class="secondary mb-5" @click="addPerson">+ Add traveler</button>
@@ -105,9 +125,12 @@
             </section>
             <div class="card row sticky bottom-2 justify-between">
                 <small role="status" x-text="uploading?'Uploading…':status"></small>
+                <a x-show="signedOut" href="{{ route('login') }}" rel="noopener" target="_blank">Sign in</a>
+                <button type="button" x-show="signedOut" class="secondary" @click="reconnect" :disabled="busy">Reconnect</button>
+                <button type="button" x-show="conflict && !signedOut" class="secondary" @click="copyDraft" :disabled="busy || uploading>0">Keep my edits as another draft</button>
                 <a x-show="conflict" :href="window.location.href" target="_blank">Open saved copy</a>
-                <button type="button" x-show="dirty && !conflict" @click="save()">Save now</button>
-                <button class="btn" :disabled="busy || uploading || conflict" x-text="busy?'Checking…':review?'Confirm submission':'Review trip'"></button>
+                <button type="button" x-show="dirty && !conflict && !signedOut" @click="save()">Save now</button>
+                <button class="btn" :disabled="busy || uploading>0 || conflict || signedOut" x-text="busy?'Checking…':review?'Confirm submission':'Review trip'"></button>
             </div>
         </form>
     @endif
