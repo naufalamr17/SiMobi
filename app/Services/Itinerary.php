@@ -72,7 +72,7 @@ class Itinerary
             $mealDays = $benefits ? (int) ($person['meals'] ?? 0) : 0;
             $advance = $benefits ? (int) ($person['advance'] ?? 0) : 0;
             $pocket = $benefits && ! empty($person['pocket']) ? $days * $rate['pocket'] : 0;
-            $this->check($mealDays <= $days && (! $pocket || ! $mealDays || ! $advance), "$field.meals", 'Check meal days and choose up to two benefits.');
+            $this->check($mealDays <= $days && (empty($person['pocket']) || ! $mealDays || ! $advance), "$field.meals", 'Check meal days and choose up to two benefits.');
             $meals = $mealDays * ($rate['meal'] ?? 0);
             $payment = $pocket + $meals + $advance;
             $hotel = ($person['lodging'] ?? null) === 'Hotel';
