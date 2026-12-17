@@ -59,7 +59,7 @@ class Itinerary
             if ($employee) {
                 $this->check(! isset($seen[$staff->id]), "$field.nik", 'Employee already added.');
                 $seen[$staff->id] = true;
-                $person = array_replace($person, (array) $staff, ['id' => $person['id'], 'employee_id' => $staff->id]);
+                $person = array_replace($person, (array) $staff, ['id' => $person['id'], 'employee_id' => $staff->id, 'phone' => $person['phone'] ?? $staff->phone]);
             } else {
                 $this->check(! empty($person['name']) && ! empty($person['phone']), "$field.name", 'Enter booking name and phone.');
                 $this->check($person['type'] === 'Guest' || ! empty($person['organization']), "$field.organization", 'Organization required.');

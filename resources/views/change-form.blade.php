@@ -17,10 +17,10 @@
                     <div class="fields">
                         @foreach($person as $field=>$value)
                             @continue(!is_scalar($value))
-                            @if(in_array($field,['id','type','proof','filename','nik','sponsor','none','pocket']))
+                            @if(in_array($field,['id','type','proof','filename','nik','sponsor','none','pocket','grade']) || ($person['type']==='Employee' && in_array($field,['name','organization'])))
                                 <input type="hidden" name="proposed[people][{{ $i }}][{{ $field }}]" value="{{ is_bool($value)?(int)$value:$value }}">
                             @else
-                                <label>{{ Str::headline($field) }}<input name="proposed[people][{{ $i }}][{{ $field }}]" value="{{ $value }}"></label>
+                                <label>{{ Str::headline($field) }}<input name="proposed[people][{{ $i }}][{{ $field }}]" value="{{ old('proposed.people.'.$i.'.'.$field,$value) }}"></label>
                             @endif
                         @endforeach
                         @foreach($person['legs'] as $j=>$leg)
@@ -28,7 +28,7 @@
                                 @if(in_array($field,['id','type','proof','filename']))
                                     <input type="hidden" name="proposed[people][{{ $i }}][legs][{{ $j }}][{{ $field }}]" value="{{ $value }}">
                                 @else
-                                    <label>{{ $leg['type'] }} · {{ Str::headline($field) }}<input name="proposed[people][{{ $i }}][legs][{{ $j }}][{{ $field }}]" value="{{ $value }}"></label>
+                                    <label>{{ $leg['type'] }} · {{ Str::headline($field) }}<input name="proposed[people][{{ $i }}][legs][{{ $j }}][{{ $field }}]" value="{{ old('proposed.people.'.$i.'.legs.'.$j.'.'.$field,$value) }}"></label>
                                 @endif
                             @endforeach
                         @endforeach
