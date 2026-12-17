@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Policies\CompanyPolicy;
 use App\Repositories\Directory;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 
 class DirectoryService
 {
@@ -36,6 +37,50 @@ class DirectoryService
         });
     }
 
+    private function administrator(User $actor, int $id): object
+    {
+        $company = $this->policy->require($actor, $id, 'admin');
+        abort_unless(in_array('*', $company->branches, true), 403);
+
+        return $company;
+    }
+
+    public function staff(User $actor, int $id): array
+    {
+        $company = $this->administrator($actor, $id);
+        $members = $this->directory->staff($id);
+        $employees = $this->directory->employees($company)->where('active', true)->orderBy('name')->get(['name', 'branch', 'nik']);
+
+        return compact('members', 'employees', 'company');
+    }
+
+    public function grant(User $actor, int $id, array $data): void
+    {
+        $this->directory->transaction(function () use ($actor, $id, $data): void {
+            $this->directory->company($id);
+            $company = $this->administrator($actor, $id);
+            $permissions = $data['permissions'] ?? [];
+            $branches = array_values(array_unique(array_filter(array_map('trim', explode(',', $data['branches'])))));
+            $employee = $this->directory->employees($company)->where('nik', $data['nik'])->lockForUpdate()->first();
+            if (! $employee || (! $employee->active && $data['active']) || ! $branches) {
+                throw ValidationException::withMessages(['nik' => 'Check employee NIK, active status and assigned branches.']);
+            }
+            $account = $this->directory->staffAccount($data['email'], $employee);
+            abort_if($account->is($actor) || $employee->id === $company->employee_id, 403);
+            $members = $this->directory->staff($id);
+            $existing = $members->firstWhere('user_id', $account->id);
+            $assigned = $members->firstWhere('employee_id', $employee->id);
+            if (($assigned && $assigned->user_id !== $account->id) || ($existing?->employee_id && $existing->employee_id !== $employee->id)) {
+                throw ValidationException::withMessages(['nik' => 'This identity already has a different verified link.']);
+            }
+            $protected = ['activate', 'override', 'combined', 'admin'];
+            $before = $existing ? json_decode($existing->permissions, true) : [];
+            abort_if(array_diff(array_intersect($protected, array_merge($permissions, $before)), $company->permissions), 403);
+            $this->directory->provision($account, $company, $employee->id, $permissions, $branches, (bool) $data['active']);
+            $this->directory->audit($id, $actor, 'staff.access', ['user_id' => $account->id, 'reason' => $data['reason'], 'permissions' => $permissions, 'active' => $data['active']]);
+        });
+    }
+
     public function employees(User $user, int $id, string $search): array
     {
         $company = $this->policy->require($user, $id, 'maintain');
@@ -57,7 +102,7 @@ class DirectoryService
             $data['phone'] = self::phone($data['phone']);
             $data['revision'] = ($before?->revision ?? 0) + 1;
             $data['company_id'] = $id;
-            $key = $this->directory->save('employees',$data,$employee);
+            $key = $this->directory->save('employees', $data, $employee);
             $this->directory->audit($id,$user,'employee.saved',compact('key','before','data'));
         });
     }

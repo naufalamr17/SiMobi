@@ -45,6 +45,8 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/companies/{company}/status', [RuleController::class, 'toggle'])->name('rules.status');
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::get('/companies/{company}/staff', [DirectoryController::class, 'staff'])->name('staff.index');
+    Route::post('/companies/{company}/staff', [DirectoryController::class, 'grant'])->name('staff.grant');
     Route::get('/companies', [DirectoryController::class, 'index'])->name('companies.index');
     Route::post('/companies/{company?}', [DirectoryController::class, 'company'])->whereNumber('company')->name('companies.save');
     Route::get('/companies/{company}/employees', [DirectoryController::class, 'employees'])->whereNumber('company')->name('employees.index');

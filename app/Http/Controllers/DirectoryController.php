@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\DirectoryRequest;
+use App\Http\Requests\MembershipRequest;
 use App\Services\DirectoryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,6 +26,18 @@ class DirectoryController extends Controller
         return back()->with('notice', 'Company saved.');
     }
 
+    public function staff(Request $request, int $company): View
+    {
+        return view('memberships', $this->service->staff($request->user(), $company));
+    }
+
+    public function grant(MembershipRequest $request, int $company): RedirectResponse
+    {
+        $this->service->grant($request->user(), $company, $request->validated());
+
+        return back()->with('notice', 'Company access updated.');
+    }
+
     public function employees(Request $request, int $company): View
     {
         return view('directory', $this->service->employees($request->user(), $company, $request->string('q')));
@@ -34,6 +47,6 @@ class DirectoryController extends Controller
     {
         $this->service->saveEmployee($request->user(), $company, $employee, $request->validated());
 
-        return back()->with('notice','Employee saved.');
+        return back()->with('notice', 'Employee saved.');
     }
 }
