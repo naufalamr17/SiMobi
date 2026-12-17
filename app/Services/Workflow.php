@@ -38,9 +38,9 @@ class Workflow
         $history = $this->queue->history($id);
 
         $actions = [];
-        if (in_array($document->type, ['Flight', 'Rail'], true)) {
+        if (in_array($document->type, ['Flight', 'Rail'], true) && ! $this->queue->awaitingCorrection($document)) {
             $owner = $document->user_id === $user->id && in_array('submit', $company->permissions, true);
-            if ($owner && $document->status === 'rejected' && ! $this->queue->linked($id, 'revision')) {
+            if ($owner && $document->status === 'rejected' && ! str_starts_with($document->link_type ?? '', 'correction-') && ! $this->queue->linked($id, 'revision')) {
                 $actions[] = 'revision';
             }
             if (in_array($document->status, ['issued', 'complete'], true)) {

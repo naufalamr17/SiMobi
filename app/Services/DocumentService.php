@@ -26,7 +26,7 @@ class DocumentService
         $version = $snapshot['rule'] ?? $doc->travel_rule_id;
         $approved = "templates/$company->code/$version/$doc->type.$extension";
         $decision = $history->last();
-        $final = in_array($doc->status, ['approved', 'complete'], true) && $decision?->decision === 'approve' && $disk->exists($approved);
+        $final = in_array($doc->status, ['approved', 'complete', 'replaced'], true) && $decision?->decision === 'approve' && $disk->exists($approved);
         $template = $final ? $approved : "templates/$company->code/draft/$doc->type.$extension";
         if (! $disk->exists($template)) {
             throw ValidationException::withMessages(['template' => 'Configure a private company template before printing.']);

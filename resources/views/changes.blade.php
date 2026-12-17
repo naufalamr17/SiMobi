@@ -16,13 +16,22 @@
                     <tr><td>{{ $field }}</td><td>{{ data_get($item->original,$field) }}</td><td>{{ $value }}</td></tr>
                 @endforeach
             </table></div>
+            @foreach($item->corrections??[] as $correction)
+                <div class="row justify-between mb-2">
+                    <span>{{ $correction->type }} #{{ $correction->id }} · Correction for #{{ $correction->parent_id }}</span>
+                    <span class="tag">{{ Str::headline($correction->status) }}</span>
+                    @if(!$review || $correction->status==='awaiting_ticket')
+                        <a href="{{ route('tasks.show',$correction->id) }}">View details</a>
+                    @endif
+                </div>
+            @endforeach
             @if($item->explanation)<p>{{ $item->updated_at }} · {{ $item->explanation }}</p>@endif
             @if($review || $item->status==='pending')
                 <form method="post" action="{{ route('changes.decide',$item->id) }}">@csrf
                     @if($review)
-                        <label>Decision reason<textarea name="reason"></textarea></label>
+                        <label>{{ $item->status==='fulfillment'?'Replacement or adjustment reference':'Decision reason' }}<textarea name="reason" @required($item->status==='fulfillment')></textarea></label>
                         @if($item->status==='fulfillment')
-                            <button class="btn mt-3" name="decision" value="fulfill">Record fulfillment</button>
+                            <button class="btn mt-3" name="decision" value="fulfill">{{ ($item->corrections??collect())->contains('status','rejected')?'Return for revision':'Record fulfillment' }}</button>
                         @else
                             <div class="row mt-3"><button class="btn" name="decision" value="approve">Approve</button><button class="danger" name="decision" value="reject">Reject</button></div>
                         @endif

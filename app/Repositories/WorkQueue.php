@@ -12,6 +12,12 @@ class WorkQueue
 {
     public function __construct(private CompanyPolicy $policy) {}
 
+    public function awaitingCorrection(object $document): bool
+    {
+        return DB::table('change_requests')->where('trip_id', $document->trip_id)->where('status', 'fulfillment')
+            ->get(['id'])->contains(fn (object $item): bool => $document->link_type === "correction-$item->id" || $this->linked($document->id, "correction-$item->id"));
+    }
+
     public function linked(int $id, string $kind): bool
     {
         return DB::table('documents')->where('parent_id', $id)->where('link_type', $kind)->exists();
