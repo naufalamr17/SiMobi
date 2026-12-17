@@ -13,7 +13,7 @@
         <div class="text-emerald-200 font-semibold text-sm tracking-widest uppercase">Corporate travel</div>
         <div class="text-6xl font-semibold tracking-tight leading-tight mt-5">System for<br>Integrated<br>Mobility<span class="text-emerald-300">.</span></div>
     </div>
-    <div class="hidden lg:flex items-center gap-4 text-sm tracking-widest">MLP <div class="border-t border-dashed border-white/50 w-24"></div> KES</div>
+    <div class="hidden lg:flex items-center gap-4 text-sm tracking-widest">MLP <div class="border-t border-dashed border-white/50 w-24"></div> EMAS</div>
 </section>
 <main class="w-full max-w-md mx-auto px-6 py-10 self-center">{{ $slot }}</main>
 </body></html>
