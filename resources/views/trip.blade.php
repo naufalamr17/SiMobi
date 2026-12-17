@@ -15,7 +15,7 @@
                 @if(Route::has('tasks.show'))<a href="{{ route('tasks.show',$document->id) }}">Details</a>@endif
             </div>
         @endforeach
-        @includeIf('changes.link')
+        @include('change-form',['companyCode'=>$company->code,'source'=>$trip,'type'=>'trip','values'=>$trip->payload])
     @else
         <h1>Travel submission</h1>
         <form x-data="trip(@js($trip->payload),{{ $trip->revision }},@js(route('trips.show',$trip->id)),@js($employees))" @submit.prevent="submit" x-ref="form" tabindex="-1">
