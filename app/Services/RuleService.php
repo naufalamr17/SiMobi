@@ -62,6 +62,9 @@ class RuleService
             $this->policy->require($user, $id, 'activate');
             $status = $company->status === 'active' ? 'retired' : 'active';
             $version = $this->rules->current($company);
+            if ($status === 'retired' && $this->rules->openWork($id)) {
+                throw ValidationException::withMessages(['status' => 'Resolve open tasks before retirement.']);
+            }
             if ($status === 'active') {
                 if (! $version || collect($version->settings['routes'])->flatten()->diff($this->rules->team($id, 'approve')->keys())->isNotEmpty()) {
                     throw ValidationException::withMessages(['status' => 'Publish current rates and assign active reviewers first.']);
@@ -87,6 +90,6 @@ class RuleService
     {
         $high = in_array($type, ['Flight', 'Rail'], true) && $amount >= $settings['threshold'];
 
-        return array_map('intval',$settings['routes'][$high ? 'High' : $type]);
+        return array_map('intval', $settings['routes'][$high ? 'High' : $type]);
     }
 }

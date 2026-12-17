@@ -3,11 +3,17 @@
 use App\Http\Controllers\DirectoryController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RuleController;
+use App\Http\Controllers\TaskController;
 use App\Http\Controllers\TripController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => to_route(auth()->check() ? 'dashboard' : 'login'));
 Route::middleware('auth')->group(function (): void {
+    Route::get('/tasks', [TaskController::class, 'index'])->name('tasks.index');
+    Route::get('/records', [TaskController::class, 'index'])->name('records.index');
+    Route::get('/tasks/{document}', [TaskController::class, 'show'])->whereNumber('document')->name('tasks.show');
+    Route::post('/tasks/{document}', [TaskController::class, 'store'])->whereNumber('document')->name('tasks.store');
+    Route::get('/tasks/{document}/file/{kind}', [TaskController::class, 'file'])->whereIn('kind', ['ticket', 'proof'])->name('tasks.file');
     Route::get('/trips', [TripController::class, 'index'])->name('trips.index');
     Route::post('/trips', [TripController::class, 'create'])->name('trips.create');
     Route::get('/trips/{trip}', [TripController::class, 'show'])->whereNumber('trip')->name('trips.show');
