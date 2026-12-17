@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\User;
+use App\Repositories\Directory;
+use App\Repositories\Trips;
+use App\Repositories\WorkQueue;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class Workflow
+{
+    public function __construct(private Directory $directory, private WorkQueue $queue, private Trips $trips) {}
+
+    public function index(User $user, array $filters, bool $tasks): array
+    {
+        $companies = $this->directory->memberships($user);
+        if (isset($filters['company']) && ! $companies->has($filters['company'])) {
+            throw ValidationException::withMessages(['company' => 'Choose an authorized company.']);
+        }
+        $rows = $this->queue->filtered($this->queue->visible($user, $companies, $tasks), $filters)->paginate(10)->withQueryString();
+
+        return compact('companies', 'rows', 'tasks');
+    }
+
+    public function detail(User $user, int $id): array
+    {
+        $companies = $this->directory->memberships($user);
+        $document = $this->queue->visible($user, $companies, false)->where('d.id', $id)->firstOrFail();
+        $company = $companies[$document->company_id];
+        $snapshot = json_decode($document->snapshot, true);
+        $canAct = $this->queue->visible($user, $companies)->where('d.id', $id)->exists();
+        $history = $this->queue->history($id);
+
+        return compact('document', 'company', 'snapshot', 'canAct', 'history');
+    }
+
+    public function file(User $user, int $id, string $kind): StreamedResponse
+    {
+        ['document' => $document,'snapshot' => $snapshot,'company' => $company] = $this->detail($user, $id);
+        if ($kind === 'ticket') {
+            $path = $document->ticket;
+        } else {
+            $item = $snapshot['leg'] ?? $snapshot['person'];
+            abort_unless(! empty($item['proof']), 404);
+            $path = $this->trips->proof($document->trip_id, $item['id'], $item['proof'])->path;
+        }
+        abort_unless($path && Storage::disk('local')->exists($path), 404);
+        $this->directory->audit($company->id, $user, 'file.download', compact('id', 'kind'));
+
+        return Storage::disk('local')->download($path, "$company->code-$kind-$id.".pathinfo($path, PATHINFO_EXTENSION));
+    }
+
+    public function decide(User $user, int $id, array $data): array
+    {
+        return $this->directory->transaction(function () use ($user, $id, $data): array {
+            $current = $this->queue->lock($id);
+            $companies = $this->directory->memberships($user);
+            $trip = $this->trips->get($current->trip_id);
+            abort_unless($companies->has($trip->company_id), 403);
+            abort_unless($current->revision === (int) $data['revision'], 409);
+            $document = $this->queue->visible($user, $companies)->where('d.id', $id)->first();
+            abort_unless($document, 403);
+            $decision = $data['decision'];
+            $route = json_decode($document->route, true);
+            $update = ['revision' => $current->revision + 1, 'assignee' => null];
+            if ($document->status === 'pending' && in_array($decision, ['approve', 'reject'], true)) {
+                $next = $document->stage + 1;
+                if ($decision === 'reject') {
+                    $update['status'] = 'rejected';
+                } elseif (isset($route[$next])) {
+                    $update['status'] = 'pending';
+                    $update['stage'] = $next;
+                    $update['assignee'] = $route[$next];
+                } else {
+                    $update['status'] = in_array($document->type, ['Flight', 'Rail'], true) ? 'awaiting_ticket' : 'approved';
+                }
+            } elseif ($document->status === 'awaiting_ticket' && $decision === 'issue') {
+                $update['ticket'] = $data['ticket']->store("companies/$document->company_id/issued/$id", 'local') ?: abort(503);
+                $update['status'] = 'issued';
+            } elseif ($document->status === 'issued' && $decision === 'actual') {
+                $update['actual_price'] = $data['price'];
+                $update['actual'] = json_encode($data);
+                $update['status'] = 'complete';
+            } else {
+                abort(403);
+            }
+            $this->directory->save('documents', $update, $id);
+            $this->directory->save('decisions', [
+                'document_id' => $id, 'user_id' => $user->id, 'revision' => $document->revision, 'stage' => $document->stage,
+                'decision' => $decision, 'remarks' => $data['remarks'] ?? null, 'detail' => $data['detail'] ?? null,
+            ]);
+            $this->directory->audit($document->company_id, $user, 'document.'.$decision, compact('id','update'));
+
+            return ['id' => $id, 'decision' => $decision, 'status' => $update['status'], 'revision' => $update['revision']];
+        });
+    }
+}

@@ -68,3 +68,13 @@ function sampleRules(int $reviewer): array
         'routes' => array_fill_keys(['STPD', 'FPD', 'Flight', 'Rail', 'High'], [$reviewer]),
     ];
 }
+function assignedTicket(User $owner, User $actor, int $company = 1): int
+{
+    $directory = app(Directory::class);
+    $trip = $directory->save('trips', ['company_id' => $company, 'user_id' => $owner->id, 'status' => 'submitted', 'payload' => '{"purpose":"Trial"}', 'reason' => 'PerDin', 'departure' => '2027-01-01']);
+
+    return $directory->save('documents', [
+        'trip_id' => $trip, 'type' => 'Rail', 'branch' => 'HO', 'participant' => fake()->uuid(), 'traveler' => 'Passenger',
+        'departure' => '2027-01-01', 'amount' => 5000, 'snapshot' => '{"person":{"name":"Passenger"},"leg":{}}', 'assignee' => $actor->id, 'route' => json_encode([$actor->id]),
+    ]);
+}

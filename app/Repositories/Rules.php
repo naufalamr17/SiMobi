@@ -14,6 +14,12 @@ class Rules
         });
     }
 
+    public function openWork(int $company): bool
+    {
+        return DB::table('documents')->join('trips', 'trips.id', '=', 'documents.trip_id')->where('trips.company_id', $company)
+            ->whereIn('documents.status', ['pending', 'awaiting_ticket', 'issued'])->exists();
+    }
+
     public function current(object $company): ?object
     {
         $today = now($company->timezone)->toDateString();
@@ -29,6 +35,6 @@ class Rules
                 if ($branch) {
                     $query->whereJsonContains('m.branches', '*')->orWhereJsonContains('m.branches', $branch);
                 }
-            })->orderBy('u.name')->pluck('u.name','u.id');
+            })->orderBy('u.name')->pluck('u.name', 'u.id');
     }
 }
