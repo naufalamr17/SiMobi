@@ -60,6 +60,15 @@
         <button type="button" class="secondary mb-6" @click="rates.push({branch:'*',poh:'*'})">+ Add rate</button>
         <h2>Approval order</h2>
         @if($approvers->isEmpty())<p>Provision an employee with approval rights before publishing.</p>@endif
+        <details class="my-4">
+            <summary>Use legacy approval order</summary>
+            <p>Select the assigned employees, then save a draft and preview the route before publishing.</p>
+            <div class="row my-3">
+                <button type="button" class="secondary" @click="paths.Flight=['','','']; paths.Rail=['','','']; paths.High=['','','']; paths.FPD=['','','']">Prepare three stages for FPD, hotel and tickets</button>
+            </div>
+            <p>Staff GA (or Staff HRGA for tickets) · Section Head HRGA · Manager HRGA-IT</p>
+            <p>For STPD, add position-specific stages under Conditional approvals. HR staff follow Section Head HRGA, Manager HRGA-IT and Deputy GM Support. Finance staff follow their supervisor, Assistant Manager Finance Accounting &amp; Tax and Deputy GM Support.</p>
+        </details>
         <template x-for="(steps,type) in paths">
             <div class="my-4"><h3 x-text="type==='High'?'Tickets at or above threshold':type"></h3>
                 <div class="row">

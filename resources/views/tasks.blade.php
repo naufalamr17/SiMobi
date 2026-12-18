@@ -12,6 +12,13 @@
             <p class="mb-4">Your own requests are in <a href="{{ route('records.index',['status'=>'pending']+request()->only('company')) }}">Travel records</a>.</p>
         @endif
     @endif
+    @if(in_array(request('type'),['Flight','Rail']))
+        <div class="row mb-4">
+            @foreach([''=>'All','pending'=>'Approval','awaiting_ticket'=>'Waiting for e-ticket','issued'=>'Need actual','complete'=>'Complete'] as $code=>$label)
+                <a class="{{ request('status','')===$code?'btn':'secondary' }}" href="{{ route($tasks?'tasks.index':'records.index',request()->except('status','page')+['status'=>$code]) }}">{{ $label }}</a>
+            @endforeach
+        </div>
+    @endif
     @if($approvals)<details class="mb-4"><summary>Filters</summary>@endif
     <form class="card" method="get">
         <div class="fields">
@@ -48,13 +55,15 @@
     @endif
     <section class="card overflow-x-auto {{ $approvals?'hidden md:block':'' }}">
         <table>
-            <thead><tr><th>Company</th><th>Traveler</th><th>Record</th><th>Departure</th><th>Status</th><th>Age</th><th></th></tr></thead>
+            <thead><tr><th>Company</th><th>Traveler</th><th>Record</th><th>Departure / Route</th><th>Quote / Actual</th><th>Status</th><th>Age</th><th></th></tr></thead>
             <tbody>
             @forelse($rows as $row)
                 <tr><td><span class="tag">{{ $companies[$row->company_id]->code }}</span></td>
                     <td>{{ $row->traveler }}<small>{{ $row->nik }}</small></td>
                     <td>{{ $row->type }} #{{ $row->id }}<small>{{ $row->reason }}</small></td>
-                    <td>{{ $row->departure }}</td>
+                    @php($leg=json_decode($row->snapshot,true)['leg']??null)
+                    <td>{{ $row->departure }}@if($leg)<small>{{ $leg['origin']??'' }} – {{ $leg['destination']??'' }} · {{ $leg['carrier']??'' }}</small>@endif</td>
+                    <td>{{ number_format($row->amount) }}<small>{{ $row->actual_price===null?'—':number_format($row->actual_price) }}</small></td>
                     <td>{{ ['pending'=>'Approval · '.($row->stage+1),'issued'=>'Need actual','awaiting_ticket'=>'Upload ticket'][$row->status]??ucfirst($row->status) }}
                         @if($row->status==='pending')
                             <small>{{ $row->assignee===auth()->id() && $row->user_id!==auth()->id()?'Assigned to you':'Reviewer · '.($row->reviewer_name??'Unassigned') }}</small>
@@ -64,7 +73,7 @@
                     <td><a href="{{ route('tasks.show',[$row->id]+request()->query()+['records'=>(int)!$tasks]) }}">{{ $tasks && $row->status==='pending'?'Review':'Open' }}</a></td>
                 </tr>
             @empty
-                <tr><td colspan="7" class="text-center py-8">{{ $tasks?'No travel assignments match these filters.':'No matching records.' }}</td></tr>
+                <tr><td colspan="8" class="text-center py-8">{{ $tasks?'No travel assignments match these filters.':'No matching records.' }}</td></tr>
             @endforelse
             </tbody>
         </table>

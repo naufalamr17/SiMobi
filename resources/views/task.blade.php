@@ -14,6 +14,21 @@
                 @endif
             </div>
         @endif
+        @if($path)
+            <section class="my-5">
+                <h2>Approval path</h2>
+                <p>Submitted by {{ $document->creator_name }}</p>
+                <ol class="mt-3 flex flex-wrap gap-3">
+                    @foreach($path as $step)
+                        <li class="grow border-l-2 pl-3 {{ $step['current']?'border-green-500':'border-gray-200' }}" @if($step['current']) aria-current="step" @endif>
+                            <small>Stage {{ $loop->iteration }} · {{ $step['state'] }}</small>
+                            <strong class="block">{{ $step['name'] }}</strong>
+                            <small>{{ $step['position'] }}</small>
+                        </li>
+                    @endforeach
+                </ol>
+            </section>
+        @endif
         <h2 class="mt-4">{{ $document->destination }} · {{ $document->departure }}</h2>
         <p>{{ json_decode($document->payload)->purpose }}</p>
         @isset($snapshot['legacy'])

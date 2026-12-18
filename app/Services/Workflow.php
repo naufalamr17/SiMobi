@@ -36,6 +36,27 @@ class Workflow
         $snapshot = json_decode($document->snapshot, true);
         $canAct = $this->queue->visible($user, $companies)->where('d.id', $id)->exists();
         $history = $this->queue->history($id);
+        $route = json_decode($document->route, true);
+        if ($document->status === 'pending') {
+            $route[$document->stage] = $document->assignee;
+        }
+        $reviewers = $this->queue->reviewers($company->id, $route);
+        $path = [];
+        foreach ($route as $stage => $reviewer) {
+            $action = $history->where('stage', $stage)->whereIn('decision', ['approve', 'reject'])->last();
+            $current = $document->status === 'pending' && $stage === $document->stage;
+            $state = match (true) {
+                $current => 'Awaiting review',
+                $document->status === 'pending' && $stage > $document->stage => 'Next',
+                $document->status === 'rejected' && $stage > $document->stage => 'Stopped',
+                $action?->decision === 'reject' => 'Rejected',
+                (bool) $action => 'Approved',
+                default => 'Closed',
+            };
+            $name = in_array($state, ['Approved', 'Rejected'], true) ? $action->name : ($reviewers[$reviewer]->name ?? 'Unassigned');
+            $position = $reviewers[$reviewer]->position ?? '';
+            $path[] = compact('name', 'position', 'state', 'current');
+        }
 
         $actions = [];
         if (in_array($document->type, ['Flight', 'Rail'], true) && ! $this->queue->awaitingCorrection($document)) {
@@ -53,7 +74,7 @@ class Workflow
             }
         }
 
-        return compact('document', 'company', 'snapshot', 'canAct', 'history', 'actions');
+        return compact('document', 'company', 'snapshot', 'canAct', 'history', 'actions', 'path');
     }
 
     public function file(User $user, int $id, string $kind): StreamedResponse
