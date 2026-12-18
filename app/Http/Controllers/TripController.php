@@ -21,7 +21,7 @@ class TripController extends Controller
 
     public function create(TripRequest $request): RedirectResponse
     {
-        return to_route('trips.show', $this->service->create($request->user(), $request->validated('company')));
+        return to_route('trips.show', $this->service->create($request->user(), $request->validated('company'), $request->validated('reason', 'PerDin')));
     }
 
     public function show(Request $request, int $trip): View
