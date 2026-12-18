@@ -600,6 +600,37 @@
         box-shadow: 0 16px 40px rgb(35 48 39 / 14%);
     }
 
+    .analytics { margin-bottom: 30px; }
+    .analytics-bar, .analytics-tabs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .analytics-bar { padding: 8px 12px; background: #f5f6f5; color: #59615b; font-size: 12px; }
+    .analytics-bar :is(input,select,button), .analytics-tabs input { width:auto; min-height:32px; margin:0; padding:4px 10px; font-size:13px; }
+    .analytics-bar select { padding-right:32px; }
+    .analytics-grid { display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .analytics-grid > section { min-width:0; border-bottom:1px solid var(--line); padding:clamp(16px,2.1vw,36px); }
+    .analytics-grid > section:nth-child(odd) {border-right:1px solid var(--line);}
+    .analytics h2 {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 22px;font-size:19px;font-weight:600;letter-spacing:-.025em;}
+    .analytics small {font-size:12px;color:#676f69;font-weight:400;letter-spacing:0;}
+    .analytics-metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;}
+    .analytics-metrics > div + div {border-left:1px solid var(--line);padding-left:14px;}
+    .analytics-metrics span,.analytics-split > div:last-child span {font-size:11px;letter-spacing:.055em;text-transform:uppercase;color:#666f69;}
+    .analytics-metrics b {display:block;font-size:clamp(15px,1.2vw,22px);font-weight:600;color:#101913;overflow-wrap:anywhere;}
+    .mini-bars {display:flex;align-items:end;gap:4px;height:27px;}
+    .mini-bars i {flex:1;background:var(--accent);border-radius:1px;}
+    .meter {margin-top:10px;height:6px;background:#f0f2ef;border-radius:2px;overflow:hidden;}
+    .meter i {display:block;height:100%;background:var(--accent);}
+    .cost-chart {width:100%;margin:5px 0 14px;overflow:visible;}
+    .cost-chart text {font-size:11px;fill:#6e7770;}
+    .analytics-tabs button {padding:5px 9px;border-radius:4px;color:#57645c;font-size:13px;}
+    .analytics-tabs button[aria-pressed=true] {background:#eff1ef;color:#131714;font-weight:600;}
+    .analytics-tabs input {max-width:146px;margin-left:auto;}
+    .analytics-table {max-height:324px;overflow:auto;margin-top:15px;}
+    .analytics :is(td,th) {padding:10px 9px;font-size:12px;white-space:nowrap;}
+    .analytics th {background:var(--paper);position:sticky;top:0;font-weight:600;letter-spacing:0;text-transform:none;}
+    .analytics-split {display:grid;grid-template-columns:1fr 1fr;gap:24px;font-size:13px;}
+    .analytics-split h3 {margin:4px 0 15px;}
+    @media(max-width:1020px){.analytics-grid{grid-template-columns:minmax(0,1fr)}.analytics-grid > section:nth-child(odd){border-right:0}}
+    @media(max-width:560px){.analytics-grid > section{padding:18px 0}.analytics-metrics{gap:6px}.analytics-metrics>div+div{padding-left:6px}.analytics-metrics b{font-size:14px}.analytics-split{grid-template-columns:1fr}.analytics-tabs{gap:2px}.analytics-tabs input{margin:6px 0;max-width:100%;width:100%}}
+
     .dashboard-view {
         display: grid;
         gap: 14px;
