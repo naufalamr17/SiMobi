@@ -343,7 +343,7 @@
         --faint: #f5f7f5;
         --gutter: clamp(16px, 2.4vw, 46px);
         padding: clamp(16px, 2.5vw, 56px) clamp(14px, 3.2vw, 76px);
-        background: #e4eae6;
+        background: var(--paper);
         font-family: "Inter", "Segoe UI", system-ui, sans-serif;
     }
 
