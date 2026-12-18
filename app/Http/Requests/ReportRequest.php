@@ -11,7 +11,7 @@ class ReportRequest extends FormRequest
     public function rules(): array
     {
         if ($this->routeIs('dashboard')) {
-            return ['period' => 'nullable|date_format:Y-m', 'company' => 'sometimes|integer', 'source' => 'sometimes|in:simobi,legacy'];
+            return ['period' => 'nullable|date_format:Y-m', 'company' => 'sometimes|integer'];
         }
         if ($this->isMethod('get')) {
             return ['period' => 'nullable|date_format:Y-m', 'combined' => 'sometimes|boolean'];
