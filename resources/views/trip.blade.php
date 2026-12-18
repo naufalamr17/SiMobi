@@ -26,13 +26,14 @@
                 <div class="card">
                     <h2>Itinerary</h2>
                     <div class="fields">
-                        <label>Reason<select x-model="payload.reason">@foreach(App\Services\Itinerary::REASONS as $reason)<option>{{ $reason }}</option>@endforeach</select></label>
+                        <label>Travel reason<input readonly :value="payload.reason"></label>
                         <label>Destination<input id="destination" type="text" x-model="payload.destination"></label>
 <label>Start<input id="start" type="date" x-model="payload.start"></label>
 <label>End<input id="end" type="date" x-model="payload.end"></label>
 <label>Purpose<input id="purpose" type="text" x-model="payload.purpose"></label>
                     </div>
                 </div>
+                <datalist id="zones"><option>Asia/Jakarta</option><option>Asia/Makassar</option><option>Asia/Jayapura</option></datalist>
                 <datalist id="staff"><template x-for="employee in staff"><option :value="employee.nik" x-text="employee.name"></option></template></datalist>
                 <template x-for="(person,i) in payload.people" :key="person.id">
                     <section class="card" :id="'people.'+i" tabindex="-1">
@@ -46,13 +47,13 @@
                         <p class="my-2" x-text="summary(person,i)"></p>
                         <div x-show="!collapsed[person.id]">
                         <div class="fields">
-                            <label>Type<select x-model="person.type"><option>Employee</option><option>Guest</option><option>Vendor</option><option>Onboarding</option></select></label>
+                            <label x-show="payload.reason==='PerDin'">Type<select x-model="person.type"><option>Employee</option><option>Guest</option><option>Vendor</option><option disabled>Onboarding</option></select></label>
                             <label x-show="person.type==='Employee'">Employee NIK<input list="staff" x-model="person.nik" :id="'people.'+i+'.nik'"></label>
                             <template x-for="match in staff.filter(e=>e.nik===person.nik && person.type==='Employee')">
                                 <p x-text="[match.name,match.position,match.grade,match.branch,match.poh].join(' · ')"></p>
                             </template>
                             <label x-show="person.type!=='Employee'">Name<input  x-model="person.name" :id="'people.'+i+'.name'"></label>
-<label x-show="person.type!=='Employee'">Phone<input  x-model="person.phone" :id="'people.'+i+'.phone'"></label>
+<label>Booking phone <small x-show="person.type==='Employee'">Optional override</small><input  x-model="person.phone" :id="'people.'+i+'.phone'"></label>
 <label x-show="person.type!=='Employee'">Organization<input  x-model="person.organization" :id="'people.'+i+'.organization'"></label>
 <label x-show="person.type!=='Employee' && person.type==='Onboarding'">Grade<input  x-model="person.grade" :id="'people.'+i+'.grade'"></label>
 <label x-show="person.type!=='Employee'">Sponsor NIK (default yourself)<input list="staff" x-model="person.sponsor" :id="'people.'+i+'.sponsor'"></label>
@@ -91,9 +92,9 @@
 <label>Destination<input type="text" x-model="leg.destination" :id="'people.'+i+'.legs.'+j+'.destination'"></label>
 <label>Airline or train<input type="text" x-model="leg.carrier" :id="'people.'+i+'.legs.'+j+'.carrier'"></label>
 <label>Departure<input type="datetime-local" x-model="leg.depart" :id="'people.'+i+'.legs.'+j+'.depart'"></label>
-<label>Origin time zone<input type="text" x-model="leg.zone" :id="'people.'+i+'.legs.'+j+'.zone'"></label>
+<label>Origin time zone<input list="zones" type="text" x-model="leg.zone" :id="'people.'+i+'.legs.'+j+'.zone'"></label>
 <label>Arrival<input type="datetime-local" x-model="leg.arrive" :id="'people.'+i+'.legs.'+j+'.arrive'"></label>
-<label>Arrival time zone<input type="text" x-model="leg.arrival_zone" :id="'people.'+i+'.legs.'+j+'.arrival_zone'"></label>
+<label>Arrival time zone<input list="zones" type="text" x-model="leg.arrival_zone" :id="'people.'+i+'.legs.'+j+'.arrival_zone'"></label>
 <label>Quote IDR<input type="number" x-model="leg.quote" :id="'people.'+i+'.legs.'+j+'.quote'"></label>
 <label>Remarks<input type="text" x-model="leg.remarks" :id="'people.'+i+'.legs.'+j+'.remarks'"></label>
                                     <label>Gender<select x-model="leg.gender" :id="'people.'+i+'.legs.'+j+'.gender'"><option value="">Select</option><option>Male</option><option>Female</option></select></label>

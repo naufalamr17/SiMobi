@@ -63,6 +63,7 @@ export default function trip(payload, revision, url, staff) {
             }
         },
         init() {
+            if (!this.payload.people.length) this.addPerson();
             this.$watch('payload', () => {
                 this.dirty = true;
                 this.review = null;
@@ -80,6 +81,9 @@ export default function trip(payload, revision, url, staff) {
         },
         addPerson() {
             this.payload.people.push({id: uuid(), none: false, pocket: false, type: this.payload.reason === 'Onboarding' ? 'Onboarding' : 'Employee', legs: []});
+            if (!['PerDin','Cuti Roster'].includes(this.payload.reason)) {
+                this.addLeg(this.payload.people.at(-1),'Flight');
+            }
         },
         addLeg(person,type) {
             person.legs.push({id:uuid(), type, service:'Direct', zone:'Asia/Jakarta', arrival_zone:'Asia/Jakarta',

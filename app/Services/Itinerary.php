@@ -75,6 +75,11 @@ class Itinerary
             $this->check($mealDays <= $days && (empty($person['pocket']) || ! $mealDays || ! $advance), "$field.meals", 'Check meal days and choose up to two benefits.');
             $meals = $mealDays * ($rate['meal'] ?? 0);
             $payment = $pocket + $meals + $advance;
+            if (! $business) {
+                foreach (['lodging', 'hotel', 'checkin', 'checkout', 'hotel_price', 'transport', 'rental', 'meals', 'advance', 'pocket', 'none'] as $fieldName) {
+                    unset($person[$fieldName]);
+                }
+            }
             $hotel = ($person['lodging'] ?? null) === 'Hotel';
             $rental = ($person['transport'] ?? null) === 'Rental vehicle';
             $this->check(! $hotel || (! empty($person['hotel']) && ! empty($person['checkin']) && ($person['checkout'] ?? '') > $person['checkin'] && isset($person['hotel_price'])), "$field.hotel", 'Enter hotel, price and a later checkout.');

@@ -1,6 +1,16 @@
 <?php
 
+it('starts each submission with the selected reason and rejects unknown reasons', function (): void {
+    $owner = staffMember(1, ['submit']);
+    DB::table('companies')->where('id', 1)->update(['status' => 'active']);
+    $this->actingAs($owner)->post('/trips', ['company' => 1, 'reason' => 'Unexpected'])->assertSessionHasErrors('reason');
+    $this->post('/trips', ['company' => 1, 'reason' => 'Onboarding'])->assertRedirect();
+    $this->get('/trips')->assertSee('Onboarding')->assertSee('Continue draft');
+    $this->assertDatabaseHas('trips', ['reason' => 'Onboarding', 'company_id' => 1]);
+});
+
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 

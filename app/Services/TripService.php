@@ -31,11 +31,11 @@ class TripService
         return $company;
     }
 
-    public function create(User $user, int $id): int
+    public function create(User $user, int $id, string $reason = 'PerDin'): int
     {
         $this->active($user, $id);
 
-        return $this->directory->save('trips', ['user_id' => $user->id, 'company_id' => $id, 'payload' => '{"reason":"PerDin","people":[]}']);
+        return $this->directory->save('trips', ['user_id' => $user->id, 'company_id' => $id, 'reason' => $reason, 'payload' => json_encode(['reason' => $reason, 'people' => []])]);
     }
 
     public function owned(User $user, int $id, bool $lock = false): object
