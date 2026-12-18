@@ -296,6 +296,10 @@
 
     .tag {
         @apply inline-block text-xs rounded px-2 py-1 font-bold;
+        display: inline-flex;
+        align-items: center;
+        vertical-align: middle;
+        line-height: 1;
         color: var(--accent);
         background: var(--accent-soft);
     }
@@ -474,10 +478,20 @@
     }
 
     .nav-dropdown-menu > summary::after {
-        margin-left: 7px;
-        color: var(--muted);
-        content: "⌄";
-        font-size: 13px;
+        display: block;
+        width: 6px;
+        height: 6px;
+        flex: 0 0 auto;
+        margin: -2px 0 0 9px;
+        border-right: 1.5px solid currentColor;
+        border-bottom: 1.5px solid currentColor;
+        content: "";
+        transform: rotate(45deg);
+        transition: transform 180ms ease, color 180ms ease;
+    }
+
+    .nav-dropdown-menu[open] > summary::after {
+        transform: rotate(225deg);
     }
 
     .nav-dropdown {
@@ -495,6 +509,31 @@
         border-radius: 12px;
         background: var(--paper);
         box-shadow: 0 18px 38px rgb(18 38 25 / 14%);
+    }
+
+    .nav-dropdown-menu[open] > .nav-dropdown {
+        animation: nav-dropdown-enter 160ms ease-out both;
+        transform-origin: top left;
+    }
+
+    @keyframes nav-dropdown-enter {
+        from {
+            opacity: 0;
+            transform: translateY(-4px) scale(.98);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .nav-dropdown-menu > summary::after,
+        .nav-dropdown-menu[open] > .nav-dropdown {
+            animation: none;
+            transition: none;
+        }
     }
 
     .nav-dropdown a {
