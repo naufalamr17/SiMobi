@@ -2,6 +2,50 @@ import Alpine from 'alpinejs';
 
 import trip from './trip';
 Alpine.data('trip', trip);
+Alpine.data('dashboardLayout', user => ({
+    workFirst: false,
+    init() {
+        const key = `simobi.workFirst.${user}`;
+        try {
+            this.workFirst = localStorage.getItem(key) === 'true';
+        } catch {
+            return;
+        }
+        this.$watch('workFirst', value => {
+            try {
+                localStorage.setItem(key, String(value));
+            } catch {
+                // Keep the layout usable when browser storage is disabled.
+            }
+        });
+    },
+}));
+
+Alpine.data('reportTable', () => ({
+    page: 1, size: 12, count: 0, query: '',
+    init() {
+        this.$watch('tab', () => {
+            this.query = '';
+            this.refresh(1);
+        });
+        this.$watch('query', () => this.refresh(1));
+        this.$watch('size', () => this.refresh(1));
+        this.refresh(1);
+    },
+    refresh(page) {
+        const table = this.$root.querySelector(`[data-tab="${this.tab}"]`);
+        const term = this.query.trim().toLowerCase();
+        let count = 0;
+        this.page = page;
+        for (const row of table.tBodies[0].rows) {
+            const text = (row.dataset.search || '') + ' ' + row.textContent;
+            const matches = text.toLowerCase().includes(term);
+            row.hidden = !matches || Math.floor(count / this.size) !== page - 1;
+            if (matches) count++;
+        }
+        this.count = count;
+    },
+}));
 Alpine.data('changeDraft', (url, hasErrors) => {
     let timer;
     let currentSave = Promise.resolve();

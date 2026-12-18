@@ -3,6 +3,31 @@
 use App\Policies\CompanyPolicy;
 use Illuminate\Support\Facades\DB;
 
+it('links the selected company and reporting month even when no costs are available', function (): void {
+    $user = staffMember(1, ['reports']);
+    staffMember(2, ['reports'], $user);
+    $company = fixtureKey('companies', 2);
+
+    $response = $this->actingAs($user)->get('/dashboard?company='.$company.'&period=2028-05');
+
+    $response->assertOk()
+        ->assertSeeText('No flight costs for EMAS in 2028.')
+        ->assertSee(route('reports.index', [$company, 'period' => '2028-05']))
+        ->assertDontSee(route('reports.index', [fixtureKey('companies', 1), 'period' => '2028-05']));
+});
+
+it('keeps the approval shortcut and hides report controls for approvers', function (): void {
+    $approver = staffMember(1, ['approve']);
+
+    $response = $this->actingAs($approver)->get('/dashboard');
+
+    $response->assertOk()
+        ->assertSee(route('tasks.index', ['status' => 'pending']))
+        ->assertSeeText('My work')
+        ->assertDontSeeText('View report')
+        ->assertDontSeeText('Flight costs by month');
+});
+
 it('uses only authorized SiMobi figures even with a legacy query parameter', function (): void {
     $admin = staffMember(1, CompanyPolicy::PERMISSIONS);
     $owner = staffMember(1, ['submit']);

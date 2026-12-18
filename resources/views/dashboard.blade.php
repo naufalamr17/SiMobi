@@ -1,156 +1,136 @@
 <x-app-layout>
-    @if($overview)
-        @include('travel-analytics',$overview)
-    @endif
-    <div class="dashboard-view">
-        <header class="dashboard-heading">
-            <div>
-                <div class="dashboard-kicker">Travel desk</div>
-                <h1>{{ $overview?'My work':'Dashboard' }}</h1>
-            </div>
-            <div class="dashboard-toolbar">
-                <span class="dashboard-date">{{ now('Asia/Jakarta')->format('D, d M Y') }}</span>
-                @if($canSubmit)
-                    <a class="btn" href="{{ route('trips.index') }}">+ New request</a>
-                @endif
-            </div>
-        </header>
+    <x-slot:action>
+        @if($overview)
+            <a class="secondary" href="{{ route('reports.index', [$overview['scope']->id, 'period' => $overview['period']]) }}">View report</a>
+        @elseif($canSubmit)
+            <a class="secondary" href="{{ route('trips.index') }}">New request</a>
+        @else
+            <a class="secondary" href="{{ route('tasks.index') }}">View tasks</a>
+        @endif
+    </x-slot:action>
+    <h1 class="sr-only">Dashboard</h1>
+    <div class="dashboard-content" x-data="dashboardLayout('{{ auth()->id() }}')" :class="{'work-first': workFirst}">
+        @if($overview)
+            @include('travel-analytics', $overview)
+        @endif
 
-        <div class="dashboard-layout">
-            <div class="dashboard-column dashboard-column-primary">
-                <section class="dashboard-section">
-                    <div class="panel-heading">
-                        <div>
-                            <h2>Travel overview</h2>
-                            <p>Your current workload and company activity.</p>
-                        </div>
-                        <span class="section-menu" aria-hidden="true">⋮</span>
+        <div class="dashboard-layout" id="my-work">
+            <div class="work-overview">
+                <section class="analytics-panel">
+                    <div class="analytics-heading">
+                        <h2>My work</h2>
+                        <small>{{ now('Asia/Jakarta')->format('D, d M Y') }}</small>
                     </div>
-                    <div class="summary-metrics">
-                        <a class="summary-metric" href="{{ route('tasks.index') }}">
-                            <span class="metric-label">My tasks</span>
-                            <strong class="metric-value">{{ $tasks->total() }}</strong>
-                            <span class="metric-note">Assigned to you</span>
-                        </a>
-                        <a class="summary-metric" href="{{ route('changes.review') }}">
-                            <span class="metric-label">To review</span>
-                            <strong class="metric-value">{{ $changes->count() }}</strong>
-                            <span class="metric-note">Company updates</span>
-                        </a>
-                        <div class="summary-metric">
-                            <span class="metric-label">Companies</span>
-                            <strong class="metric-value">{{ $companies->count() }}</strong>
-                            <span class="metric-note">Connected to you</span>
+                    <div class="analytics-metrics">
+                        <div>
+                            <a href="{{ route('tasks.index') }}">
+                                <span>My tasks</span><b>{{ $tasks->total() }}</b>
+                                <small>Assigned to me</small>
+                            </a>
+                        </div>
+                        <div>
+                            <a href="{{ route('changes.review') }}">
+                                <span>To review</span><b>{{ $changes->count() }}</b>
+                                <small>Data changes</small>
+                            </a>
+                        </div>
+                        <div>
+                            <a href="{{ route('trips.index') }}">
+                                <span>My requests</span><b>{{ $trips->total() }}</b>
+                                <small>All requests</small>
+                            </a>
                         </div>
                     </div>
                 </section>
 
-                <section class="dashboard-section">
-                    <div class="panel-heading">
-                        <div>
-                            <h2>Needs your attention</h2>
-                            <p>Assignments waiting for your next step.</p>
-                        </div>
-                        <a href="{{ route('tasks.index') }}">View all</a>
+                <section class="analytics-panel company-section">
+                    <div class="analytics-heading">
+                        <h2>Your companies</h2>
+                        <small>{{ $companies->count() }} linked</small>
                     </div>
+                    @forelse($companies as $company)
+                        <div class="company-list-item">
+                            <span class="company-code">{{ $company->code }}</span>
+                            <div class="min-w-0 flex-1 break-words">
+                                {{ $company->legal_name }}
+                                <small>{{ $company->home ?? 'Employee link pending' }} · {{ $company->timezone }}</small>
+                            </div>
+                            <span class="status-pill">{{ ucfirst($company->status) }}</span>
+                        </div>
+                    @empty
+                        <p>Contact your administrator to link an employee record and company.</p>
+                    @endforelse
+                </section>
+            </div>
 
+            <div class="min-w-0">
+                <section class="analytics-panel">
+                    <div class="analytics-heading">
+                        <h2>Needs your attention</h2>
+                        <a href="{{ route('tasks.index') }}">All tasks ↗</a>
+                    </div>
                     @if($changes->count())
-                        <a class="change-alert" href="{{ route('changes.review') }}">
-                            <span class="list-icon" aria-hidden="true">↗</span>
-                            <span class="list-content">
-                                <span class="list-title">{{ $changes->count() }} data {{ Str::plural('change', $changes->count()) }} to review</span>
-                                <span class="list-meta">Review company information updates</span>
-                            </span>
-                            <span class="list-trailing" aria-hidden="true">→</span>
+                        <a class="block mb-3 underline" href="{{ route('changes.review') }}">
+                            {{ $changes->count() }} data {{ Str::plural('change', $changes->count()) }} to review
                         </a>
                     @endif
-
-                    <div class="dashboard-list">
-                        @forelse($tasks->getCollection()->take(5) as $item)
-                            <a class="dashboard-list-item" href="{{ route('tasks.show', $item->id) }}">
-                                <span class="list-icon" aria-hidden="true">{{ $companies[$item->company_id]->code }}</span>
-                                <span class="list-content">
-                                    <span class="list-title">{{ $item->traveler }}</span>
-                                    <span class="list-meta">{{ $item->type }} · {{ Str::headline($item->status) }}</span>
-                                </span>
-                                <span class="list-trailing">{{ $item->departure }}</span>
-                            </a>
-                        @empty
-                            @if(!$changes->count())
-                                <p class="empty-state">You have no open assignments.</p>
-                            @endif
-                        @endforelse
-                    </div>
+                    @if($tasks->count())
+                        <div class="analytics-table">
+                            <table>
+                                <thead><tr><th>Traveler</th><th>Record</th><th>Departure</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    @foreach($tasks->getCollection()->take(5) as $item)
+                                        <tr>
+                                            <td>
+                                                <a href="{{ route('tasks.show', $item->id) }}">
+                                                    <span class="company-code">{{ $companies[$item->company_id]->code }}</span>
+                                                    {{ $item->traveler }}
+                                                </a>
+                                            </td>
+                                            <td>{{ $item->type }}</td>
+                                            <td>{{ $item->departure }}</td>
+                                            <td><a href="{{ route('tasks.show', $item->id) }}">{{ Str::headline($item->status) }} ↗</a></td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @elseif(!$changes->count())
+                        <p>You have no open assignments.</p>
+                    @endif
                 </section>
 
-                <section class="dashboard-section company-section">
-                    <div class="panel-heading">
-                        <div>
-                            <h2>Your companies</h2>
-                            <p>Organizations connected to your account.</p>
+                <section class="analytics-panel">
+                    <div class="analytics-heading">
+                        <h2>Recent requests</h2>
+                        <a href="{{ route('trips.index') }}">{{ $canSubmit && $overview ? '+ New request' : 'All requests ↗' }}</a>
+                    </div>
+                    @if($trips->count())
+                        <div class="analytics-table">
+                            <table>
+                                <thead><tr><th>Destination</th><th>Last update</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    @foreach($trips->getCollection()->take(6) as $item)
+                                        @php($values = json_decode($item->payload, true))
+                                        <tr>
+                                            <td>
+                                                <a href="{{ route('trips.show', $item->id) }}">
+                                                    <span class="company-code">{{ $companies[$item->company_id]->code }}</span>
+                                                    {{ is_string($values['destination'] ?? null) ? $values['destination'] : ($item->reason ?? 'Travel request') }}
+                                                </a>
+                                            </td>
+                                            <td>{{ Carbon\Carbon::parse($item->updated_at)->diffForHumans() }}</td>
+                                            <td><span class="status-pill">{{ ucfirst($item->status) }}</span></td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
                         </div>
-                    </div>
-                    <div class="company-list">
-                        @forelse($companies as $company)
-                            <div class="company-list-item">
-                                <span class="company-code">{{ $company->code }}</span>
-                                <span class="list-content">
-                                    <span class="list-title">{{ $company->legal_name }}</span>
-                                    <span class="list-meta">{{ $company->home ?? 'Employee link pending' }} · {{ $company->timezone }}</span>
-                                </span>
-                                <span class="status-pill">{{ ucfirst($company->status) }}</span>
-                            </div>
-                        @empty
-                            <p class="empty-state">Contact your administrator to link an employee record and company.</p>
-                        @endforelse
-                    </div>
+                    @else
+                        <p>{{ $canSubmit ? 'No saved drafts or submissions yet.' : 'Submission access is not available.' }}</p>
+                    @endif
                 </section>
             </div>
-
-            <aside class="dashboard-column dashboard-column-secondary">
-                <section class="dashboard-section request-summary">
-                    <div class="panel-heading">
-                        <div>
-                            <h2>My requests</h2>
-                            <p>All saved and submitted travel requests.</p>
-                        </div>
-                        <a href="{{ route('trips.index') }}">View all</a>
-                    </div>
-                    <div class="request-total">
-                        <strong>{{ $trips->total() }}</strong>
-                        <span>Travel requests</span>
-                    </div>
-                    <div class="request-access">
-                        <span class="availability-dot {{ $canSubmit ? 'is-available' : '' }}"></span>
-                        <span>{{ $canSubmit ? 'New submissions are available' : 'Submission access is not available' }}</span>
-                    </div>
-                </section>
-
-                <section class="dashboard-section">
-                    <div class="panel-heading">
-                        <div>
-                            <h2>Recent requests</h2>
-                            <p>Latest activity from your travel desk.</p>
-                        </div>
-                        <span class="section-menu" aria-hidden="true">⋮</span>
-                    </div>
-                    <div class="dashboard-list">
-                        @forelse($trips->getCollection()->take(6) as $item)
-                            @php($values = json_decode($item->payload, true))
-                            <a class="dashboard-list-item request-list-item" href="{{ route('trips.show', $item->id) }}">
-                                <span class="list-icon" aria-hidden="true">{{ $companies[$item->company_id]->code }}</span>
-                                <span class="list-content">
-                                    <span class="list-title">{{ is_string($values['destination'] ?? null) ? $values['destination'] : 'Trip #'.$item->id }}</span>
-                                    <span class="list-meta">{{ Carbon\Carbon::parse($item->updated_at)->diffForHumans() }}</span>
-                                </span>
-                                <span class="status-pill">{{ ucfirst($item->status) }}</span>
-                            </a>
-                        @empty
-                            <p class="empty-state">No saved drafts or submissions yet.</p>
-                        @endforelse
-                    </div>
-                </section>
-            </aside>
         </div>
     </div>
 </x-app-layout>
