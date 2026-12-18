@@ -9,6 +9,24 @@ class CompanyPolicy
 {
     public const PERMISSIONS = ['admin', 'activate', 'maintain', 'submit', 'approve', 'issue', 'actual', 'reports', 'export', 'override', 'combined', 'docs'];
 
+    public const ROLES = [
+        'Administrator' => self::PERMISSIONS,
+        'Creator' => ['submit', 'maintain', 'reports', 'export'],
+        'Approver' => ['approve'],
+        'User' => ['submit'],
+    ];
+
+    public static function role(array $permissions): string
+    {
+        foreach (self::ROLES as $role => $grants) {
+            if (! array_diff($grants, $permissions) && ! array_diff($permissions, $grants)) {
+                return $role;
+            }
+        }
+
+        return 'Custom';
+    }
+
     public function __construct(private Directory $directory) {}
 
     public function allows(object $company, string $ability, ?string $branch = null): bool

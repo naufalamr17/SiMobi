@@ -33,6 +33,11 @@ class DirectoryController extends Controller
         return view('memberships', $this->service->staff($request->user(), $company));
     }
 
+    public function staffExport(Request $request, int $company): StreamedResponse
+    {
+        return $this->service->staffExport($request->user(), $company);
+    }
+
     public function grant(MembershipRequest $request, int $company): RedirectResponse
     {
         $this->service->grant($request->user(), $company, $request->validated());
