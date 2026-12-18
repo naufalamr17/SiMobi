@@ -4,16 +4,10 @@
             @foreach($scopes as $item)<option value="{{ $item->id }}" @selected($item->id===$scope->id)>{{ $item->code }}</option>@endforeach
         </select>
         <input type="month" name="period" aria-label="Reporting month" value="{{ $period }}" required>
-        @if($canLegacy)
-            <select name="source" aria-label="Source"><option value="simobi">SiMobi</option><option value="legacy" @selected($legacy)>Legacy TMS</option></select>
-        @endif
         <button class="secondary">Apply</button>
-        <span>{{ $legacy?'Legacy TMS · Scheduled dates':'SiMobi · Actual travel dates' }}</span>
-        @if(!$legacy)<a class="ml-auto" href="{{ route('reports.index',[$scope->id,'period'=>$period]) }}">View report ↗</a>@endif
+        <span>SiMobi · Actual travel dates</span>
+        <a class="ml-auto" href="{{ route('reports.index',[$scope->id,'period'=>$period]) }}">View report ↗</a>
     </form>
-    @if(isset($unavailable))
-        <p role="alert" class="py-5">Legacy data unavailable for {{ $scope->code }}. Select SiMobi or retry.</p>
-    @else
         @php
             $colors=['actual'=>'#0bb74b','quote'=>'#242b27','budget'=>'#e45177'];
             $idr=fn($n)=>number_format($n,0,'.',',');
@@ -111,7 +105,7 @@
                 </div>
                 <div><h2>Hotel costs <small>{{ $year }}</small></h2>
                     <span>Planned</span><h3>IDR {{ $idr($totals->sum('hotel')) }}</h3>
-                    <span>Actual</span><h3>{{ $legacy?'Unavailable in TMS':'IDR '.$idr($totals->sum('hotel_actual')) }}</h3>
+                    <span>Actual</span><h3>{{ 'IDR '.$idr($totals->sum('hotel_actual')) }}</h3>
                 </div>
             </section>
             <section>
@@ -124,5 +118,4 @@
                 </table></div>
             </section>
         </div>
-    @endif
 </section>
