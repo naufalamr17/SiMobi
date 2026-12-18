@@ -65,7 +65,7 @@ class DocumentService
         }
     }
 
-    public function release(User $user, int $id, int $version, array $data): void
+    public function release(User $user, string $id, string $version, array $data): void
     {
         $this->directory->transaction(function () use ($user, $id, $version, $data): void {
             $company = $this->directory->company($id);
@@ -92,7 +92,7 @@ class DocumentService
         });
     }
 
-    public function download(User $user, int $id): BinaryFileResponse
+    public function download(User $user, string $id): BinaryFileResponse
     {
         ['company' => $company,'document' => $doc,'snapshot' => $snapshot,'history' => $history] = $this->workflow->detail($user, $id);
         abort_unless(in_array($doc->type, ['STPD', 'FPD'], true), 404);
@@ -103,6 +103,9 @@ class DocumentService
         $field = strtolower($doc->type).'_hash';
         $hash = $release?->$field;
         $approved = "templates/$company->code/$version/$hash.$extension";
+        if ($release?->old_version && $release->legacy_id && ! $disk->exists($approved)) {
+            $approved = "templates/$company->code/$release->old_version/$hash.$extension";
+        }
         if ($release && (! $disk->exists($approved) || ! hash_equals($hash, hash_file('sha256', $disk->path($approved))))) {
             throw ValidationException::withMessages(['template' => 'Approved template verification failed. Contact the company administrator.']);
         }

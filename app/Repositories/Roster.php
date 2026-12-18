@@ -41,7 +41,7 @@ class Roster
         return DB::table('roster_costs')->whereIn('roster_id', $ids);
     }
 
-    public function transfer(object $original, int $replacement): void
+    public function transfer(object $original, string $replacement): void
     {
         if ($original->type === 'Roster') {
             DB::table('roster_plans')->where('document_id', $original->id)->update(['document_id' => $replacement]);

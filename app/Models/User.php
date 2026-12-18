@@ -15,7 +15,7 @@ use Illuminate\Notifications\Notifiable;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, \Illuminate\Database\Eloquent\Concerns\HasUuids, Notifiable;
 
     protected $attributes = ['active' => true];
 

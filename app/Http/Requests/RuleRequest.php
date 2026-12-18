@@ -12,7 +12,7 @@ class RuleRequest extends FormRequest
 {
     public function authorize(CompanyPolicy $policy): bool
     {
-        $policy->require($this->user(), (int) $this->route('company'), 'admin');
+        $policy->require($this->user(), $this->route('company'), 'admin');
 
         return true;
     }
@@ -32,7 +32,7 @@ class RuleRequest extends FormRequest
             'rates.*.branch' => 'required|string|max:80', 'rates.*.poh' => 'required|string|max:80',
             'rates.*.pocket' => $idr, 'rates.*.meal' => $idr, 'rates.*.roster' => $idr,
             'routes' => 'required|array:STPD,FPD,Flight,Rail,High', 'routes.*' => 'required|array|min:1|max:12',
-            'routes.*.*' => ['required', 'integer', Rule::in(app(Rules::class)->team((int) $this->route('company'), 'approve')->keys()->all())],
+            'routes.*.*' => ['required', 'uuid', Rule::in(app(Rules::class)->team($this->route('company'), 'approve')->keys()->all())],
             'matrix' => 'sometimes|array|list|max:50',
             'matrix.*' => 'array:process,reason,traveler,branch,position,sponsor,grade,hotel,min,max,stages',
             'matrix.*.process' => 'required|in:STPD,FPD,Flight,Rail',
@@ -42,7 +42,7 @@ class RuleRequest extends FormRequest
             'matrix.*.sponsor' => 'nullable|string|max:60', 'matrix.*.grade' => 'nullable|string|max:80', 'matrix.*.hotel' => 'nullable|in:Yes,No',
             'matrix.*.min' => 'nullable|integer|min:0|max:999999999999', 'matrix.*.max' => 'nullable|integer|min:0|max:999999999999',
             'matrix.*.stages' => 'required|array|list|min:1|max:12', 'matrix.*.stages.*' => 'array:reviewer,substitute',
-            'matrix.*.stages.*.reviewer' => 'required|integer|min:1', 'matrix.*.stages.*.substitute' => 'nullable|integer|min:1',
+            'matrix.*.stages.*.reviewer' => 'required|uuid', 'matrix.*.stages.*.substitute' => 'nullable|uuid',
             'backup' => 'required|email', 'digest' => 'required|date_format:H:i',
             'routes.STPD' => 'required', 'routes.FPD' => 'required', 'routes.Flight' => 'required', 'routes.Rail' => 'required', 'routes.High' => 'required',
         ];

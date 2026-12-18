@@ -13,7 +13,7 @@ test('administrators see assigned companies only and creation needs a separate g
     $this->artisan('simobi:staff', ['email' => $user->email, 'company' => 'MLP', '--permission' => ['admin'], '--branch' => ['*']])->assertSuccessful();
     $this->actingAs($user->refresh())->get('/companies')->assertOk()->assertSee('Makmur')->assertDontSee('Kembar');
     $this->post('/companies', ['name' => 'New', 'legal_name' => 'New', 'code' => 'NEW', 'timezone' => 'UTC'])->assertForbidden();
-    $this->get('/companies/1/employees')->assertForbidden();
+    $this->get('/companies/'.fixtureKey('companies', 1).'/employees')->assertForbidden();
     $this->get('/dashboard')->assertOk();
     $this->assertDatabaseCount('companies', 2);
 });

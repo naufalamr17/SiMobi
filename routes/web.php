@@ -13,12 +13,16 @@ use App\Http\Controllers\TaskController;
 use App\Http\Controllers\TripController;
 use Illuminate\Support\Facades\Route;
 
+foreach (['company', 'document', 'change', 'trip', 'proof', 'employee', 'audit', 'version', 'record'] as $key) {
+    Route::pattern($key, '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}');
+}
+
 Route::get('/', fn () => to_route(auth()->check() ? 'dashboard' : 'login'));
 Route::middleware('auth')->group(function (): void {
     Route::get('/companies/{company}/history', [HistoryController::class, 'index'])->name('history.index');
-    Route::delete('/companies/{company}/records/{subject}/{record}', [HistoryController::class, 'destroy'])->whereNumber('record')->name('history.destroy');
-    Route::post('/companies/{company}/history/{audit}/undo', [HistoryController::class, 'undo'])->whereNumber('audit')->name('history.undo');
-    Route::get('/documents/{document}', DocumentController::class)->whereNumber('document')->name('documents.download');
+    Route::delete('/companies/{company}/records/{subject}/{record}', [HistoryController::class, 'destroy'])->whereUuid('record')->name('history.destroy');
+    Route::post('/companies/{company}/history/{audit}/undo', [HistoryController::class, 'undo'])->whereUuid('audit')->name('history.undo');
+    Route::get('/documents/{document}', DocumentController::class)->whereUuid('document')->name('documents.download');
     Route::get('/companies/{company}/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/companies/{company}/reports/export', [ReportController::class, 'financialExport'])->name('reports.export');
     Route::post('/companies/{company}/reports', [ReportController::class, 'budget'])->name('reports.budget');
@@ -37,22 +41,22 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/changes/{change}/evidence/{proof}', [ChangeController::class, 'evidence'])->name('changes.evidence');
     Route::post('/trips/{trip}/evidence', [TripController::class, 'upload'])->name('changes.upload');
     Route::post('/changes/{change}', [ChangeController::class, 'decide'])->name('changes.decide');
-    Route::post('/tasks/{document}/actual', [TaskController::class, 'actual'])->whereNumber('document')->name('tasks.actual');
-    Route::post('/tasks/{document}/link', [TaskController::class, 'link'])->whereNumber('document')->name('tickets.link');
+    Route::post('/tasks/{document}/actual', [TaskController::class, 'actual'])->whereUuid('document')->name('tasks.actual');
+    Route::post('/tasks/{document}/link', [TaskController::class, 'link'])->whereUuid('document')->name('tickets.link');
     Route::get('/tasks', [TaskController::class, 'index'])->name('tasks.index');
     Route::get('/records', [TaskController::class, 'index'])->name('records.index');
-    Route::get('/tasks/{document}', [TaskController::class, 'show'])->whereNumber('document')->name('tasks.show');
-    Route::post('/tasks/{document}', [TaskController::class, 'store'])->whereNumber('document')->name('tasks.store');
+    Route::get('/tasks/{document}', [TaskController::class, 'show'])->whereUuid('document')->name('tasks.show');
+    Route::post('/tasks/{document}', [TaskController::class, 'store'])->whereUuid('document')->name('tasks.store');
     Route::get('/tasks/{document}/file/{kind}', [TaskController::class, 'file'])->whereIn('kind', ['ticket', 'proof'])->name('tasks.file');
     Route::get('/trips', [TripController::class, 'index'])->name('trips.index');
     Route::post('/trips', [TripController::class, 'create'])->name('trips.create');
-    Route::get('/trips/{trip}', [TripController::class, 'show'])->whereNumber('trip')->name('trips.show');
+    Route::get('/trips/{trip}', [TripController::class, 'show'])->whereUuid('trip')->name('trips.show');
     Route::get('/trips/{trip}/session', [TripController::class, 'session'])->name('trips.session');
     Route::post('/trips/{trip}/copy', [TripController::class, 'copy'])->middleware('throttle:10,1')->name('trips.copy');
     Route::put('/trips/{trip}', [TripController::class, 'save'])->name('trips.save');
     Route::post('/trips/{trip}/proof', [TripController::class, 'upload'])->name('trips.upload');
     Route::post('/trips/{trip}/submit', [TripController::class, 'submit'])->name('trips.submit');
-    Route::post('/companies/{company}/rules/{version}/templates', [DocumentController::class, 'release'])->whereNumber('version')->name('rules.templates');
+    Route::post('/companies/{company}/rules/{version}/templates', [DocumentController::class, 'release'])->whereUuid('version')->name('rules.templates');
     Route::get('/companies/{company}/rules', [RuleController::class, 'index'])->name('rules.index');
     Route::post('/companies/{company}/rules', [RuleController::class, 'store'])->name('rules.store');
     Route::post('/companies/{company}/rules/delegate/{document}', [RuleController::class, 'delegate'])->name('rules.delegate');
@@ -63,11 +67,11 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/companies/{company}/staff', [DirectoryController::class, 'staff'])->name('staff.index');
     Route::post('/companies/{company}/staff', [DirectoryController::class, 'grant'])->name('staff.grant');
     Route::get('/companies', [DirectoryController::class, 'index'])->name('companies.index');
-    Route::post('/companies/{company?}', [DirectoryController::class, 'company'])->whereNumber('company')->name('companies.save');
+    Route::post('/companies/{company?}', [DirectoryController::class, 'company'])->whereUuid('company')->name('companies.save');
     Route::post('/companies/{company}/employees/batch', [DirectoryController::class, 'batch'])->name('employees.batch');
     Route::get('/companies/{company}/employees/export', [DirectoryController::class, 'export'])->name('employees.export');
-    Route::get('/companies/{company}/employees', [DirectoryController::class, 'employees'])->whereNumber('company')->name('employees.index');
-    Route::post('/companies/{company}/employees/{employee?}', [DirectoryController::class, 'employee'])->whereNumber(['company', 'employee'])->name('employees.save');
+    Route::get('/companies/{company}/employees', [DirectoryController::class, 'employees'])->whereUuid('company')->name('employees.index');
+    Route::post('/companies/{company}/employees/{employee?}', [DirectoryController::class, 'employee'])->whereUuid(['company', 'employee'])->name('employees.save');
 });
 
 require __DIR__.'/auth.php';

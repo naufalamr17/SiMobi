@@ -131,7 +131,7 @@ class LegacyReconciliation
         return $value;
     }
 
-    private function owner(object $scope, int $id, ?string $branch = null): int
+    private function owner(object $scope, string $id, ?string $branch = null): string
     {
         $user = User::find($id);
         $membership = $user ? $this->directory->memberships($user)->get($scope->id) : null;
@@ -319,7 +319,7 @@ class LegacyReconciliation
         return [$id, compact('amount', 'actual', 'files', 'type', 'departure', 'status')];
     }
 
-    private function file(string $source, string $code, int $id, string $column, array $row, bool $apply): array
+    private function file(string $source, string $code, string $id, string $column, array $row, bool $apply): array
     {
         $disk = Storage::disk('local');
         $name = $row[$column];

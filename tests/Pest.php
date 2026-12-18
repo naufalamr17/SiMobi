@@ -3,6 +3,7 @@
 use App\Models\User;
 use App\Repositories\Directory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /*
@@ -46,12 +47,18 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function staffMember(int $company, array $permissions, ?User $user = null): User
+function fixtureKey(string $table, int $number = 1): string
+{
+    return DB::table($table)->orderBy('id')->offset($number - 1)->value('id') ?? throw new RuntimeException("Missing $table fixture $number");
+}
+
+function staffMember(int|string $company, array $permissions, ?User $user = null): User
 {
     $user ??= User::factory()->create();
+    $company = is_int($company) ? fixtureKey('companies', $company) : $company;
     $directory = app(Directory::class);
     $employee = $directory->save('employees', [
-        'company_id' => $company, 'nik' => '00'.$user->id, 'name' => $user->name, 'grade' => 'A', 'branch' => 'HO',
+        'company_id' => $company, 'nik' => '00'.User::where('id', '<=', $user->id)->count(), 'name' => $user->name, 'grade' => 'A', 'branch' => 'HO',
         'organization' => 'Test', 'position' => 'Staff', 'poh' => 'Kendari', 'phone' => '+6281234567890',
     ]);
     $directory->provision($user, $directory->company($company), $employee, $permissions, ['HO'], true);
@@ -59,7 +66,7 @@ function staffMember(int $company, array $permissions, ?User $user = null): User
     return $user;
 }
 
-function sampleRules(int $reviewer): array
+function sampleRules(string $reviewer): array
 {
     return [
         'action' => 'publish', 'reason' => 'QA', 'effective' => now('Asia/Jakarta')->toDateString(), 'region' => 'J', 'prefix' => 'MLP', 'sequence' => 1,
@@ -68,9 +75,10 @@ function sampleRules(int $reviewer): array
         'routes' => array_fill_keys(['STPD', 'FPD', 'Flight', 'Rail', 'High'], [$reviewer]),
     ];
 }
-function assignedTicket(User $owner, User $actor, int $company = 1): int
+function assignedTicket(User $owner, User $actor, int|string $company = 1): string
 {
     $directory = app(Directory::class);
+    $company = is_int($company) ? fixtureKey('companies', $company) : $company;
     $trip = $directory->save('trips', ['company_id' => $company, 'user_id' => $owner->id, 'status' => 'submitted', 'payload' => '{"purpose":"Trial"}', 'reason' => 'PerDin', 'departure' => '2027-01-01']);
 
     return $directory->save('documents', [

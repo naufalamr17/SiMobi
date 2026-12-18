@@ -9,9 +9,9 @@ class ChangeRequest extends FormRequest
     public function rules(): array
     {
         if ($this->routeIs('changes.draft')) {
-            return ['record_type' => 'required|in:employee,trip', 'record_id' => 'required|integer', 'revision' => 'required|integer', 'previous' => 'nullable|integer', 'version' => 'nullable|uuid', 'fields' => 'sometimes|array|max:3000', 'fields.*' => 'nullable|string|max:1000'];
+            return ['record_type' => 'required|in:employee,trip', 'record_id' => 'required|uuid', 'revision' => 'required|integer', 'previous' => 'nullable|uuid', 'version' => 'nullable|uuid', 'fields' => 'sometimes|array|max:3000', 'fields.*' => 'nullable|string|max:1000'];
         }
-        $common = ['record_type' => 'required|in:employee,trip', 'record_id' => 'required|integer', 'revision' => 'required|integer|min:0', 'reason' => 'required|string|max:1000', 'previous' => 'nullable|integer'];
+        $common = ['record_type' => 'required|in:employee,trip', 'record_id' => 'required|uuid', 'revision' => 'required|integer|min:0', 'reason' => 'required|string|max:1000', 'previous' => 'nullable|uuid'];
         if ($this->input('record_type') === 'employee') {
             return $common + [
                 'proposed' => 'required|array:name,phone,poh,accommodation',

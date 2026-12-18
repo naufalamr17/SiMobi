@@ -45,8 +45,8 @@ test('a failed approval email retries once without duplicating work and skips re
     $reviewer = staffMember(1, ['approve']);
     $ticket = assignedTicket($owner, $reviewer);
     $service = app(NoticeService::class);
-    $service->document(1, $ticket);
-    $service->document(1, $ticket);
+    $service->document(fixtureKey('companies'), $ticket);
+    $service->document(fixtureKey('companies'), $ticket);
     $this->assertDatabaseCount('travel_notices', 1);
     Mail::shouldReceive('raw')->once()->andThrow(new RuntimeException('Synthetic transport failure'));
     $service->deliver();
@@ -58,7 +58,7 @@ test('a failed approval email retries once without duplicating work and skips re
     $service->deliver();
     $this->assertDatabaseHas('travel_notices', ['attempts' => 2, 'state' => 'sent']);
     $second = assignedTicket($owner, $reviewer);
-    $service->document(1, $second);
+    $service->document(fixtureKey('companies'), $second);
     DB::table('memberships')->where('user_id', $reviewer->id)->update(['active' => false]);
     $service->deliver();
     $this->assertDatabaseHas('travel_notices', ['state' => 'skipped']);
@@ -72,11 +72,13 @@ test('each travel reason submits once per company with separate authorized tasks
     $reviewer = staffMember($company, ['approve', 'reports']);
     $settings = sampleRules($reviewer->id);
     $settings['prefix'] = $company === 1 ? 'MLP' : 'EMAS';
+    $company = fixtureKey('companies', $company);
     $this->actingAs($owner)->post("/companies/$company/rules", $settings)->assertSessionHasNoErrors();
     $this->post("/companies/$company/status")->assertSessionHasNoErrors();
     foreach (Itinerary::REASONS as $index => $reason) {
-        $id = $index + 1;
-        $this->post('/trips', ['company' => $company])->assertRedirect("/trips/$id");
+
+        $this->post('/trips', ['company' => $company])->assertRedirect();
+        $id = fixtureKey('trips', $index + 1);
         $person = (string) Str::uuid();
         $leg = (string) Str::uuid();
         $proof = $this->postJson("/trips/$id/proof", ['leg' => $leg, 'file' => UploadedFile::fake()->create('price.pdf', 15, 'application/pdf')])->assertOk()->json('proof');

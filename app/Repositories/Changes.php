@@ -8,17 +8,17 @@ use Illuminate\Support\Facades\DB;
 
 class Changes
 {
-    public function employee(int $id, bool $lock = false): object
+    public function employee(string $id, bool $lock = false): object
     {
         return DB::table('employees')->where('id', $id)->when($lock, fn ($q) => $q->lockForUpdate())->firstOrFail();
     }
 
-    public function pending(string $column, int $id): ?object
+    public function pending(string $column, string $id): ?object
     {
         return DB::table('change_requests')->where($column, $id)->whereIn('status', ['pending', 'fulfillment'])->first();
     }
 
-    public function find(int $id, bool $lock = false): object
+    public function find(string $id, bool $lock = false): object
     {
         return DB::table('change_requests')->where('id', $id)->when($lock, fn ($q) => $q->lockForUpdate())->firstOrFail();
     }
@@ -36,7 +36,7 @@ class Changes
             ->orderBy('id')->get(['id', 'type', 'parent_id', 'status']);
     }
 
-    public function branches(?int $employee, ?int $trip): array
+    public function branches(?string $employee, ?string $trip): array
     {
         if ($employee) {
             return [$this->employee($employee)->branch];
@@ -45,7 +45,7 @@ class Changes
         return DB::table('documents')->where('trip_id', $trip)->distinct()->pluck('branch')->all();
     }
 
-    public function reviewers(int $company, int $owner, ?int $employee, ?int $trip): Collection
+    public function reviewers(string $company, string $owner, ?string $employee, ?string $trip): Collection
     {
         $branches = $this->branches($employee, $trip);
 

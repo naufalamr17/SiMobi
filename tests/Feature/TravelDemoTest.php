@@ -14,7 +14,7 @@ test('local workflow setup retains the existing login and refuses a second batch
     $this->assertDatabaseHas('companies', ['code' => 'EMAS', 'status' => 'active']);
     $this->assertDatabaseHas('companies', ['code' => 'MLP', 'status' => 'active']);
     expect($admin->refresh()->password)->toBe($hash);
-    $this->actingAs($admin)->get('/dashboard')->assertOk()->assertSee('Staff access')->assertSee('EMAS');
+    $this->actingAs($admin)->get('/dashboard')->assertOk()->assertSee('User management')->assertSee('EMAS');
     $this->artisan('simobi:demo', ['admin' => $admin->id])->assertFailed();
     $this->assertDatabaseCount('employees', 8);
 });

@@ -10,13 +10,13 @@ test('financial summary uses latest budget and export includes every filtered re
     foreach (range(1, 60) as $i) {
         assignedTicket($owner, $actor);
     }
-    $this->actingAs($actor)->get('/companies/2/reports')->assertForbidden();
+    $this->actingAs($actor)->get('/companies/'.fixtureKey('companies', 2).'/reports')->assertForbidden();
     foreach ([50000, 90000] as $amount) {
-        $this->post('/companies/1/reports', ['period' => '2027-01', 'category' => 'PerDin', 'amount' => $amount, 'count' => 60, 'reason' => 'Plan'])->assertRedirect();
+        $this->post('/companies/'.fixtureKey('companies', 1).'/reports', ['period' => '2027-01', 'category' => 'PerDin', 'amount' => $amount, 'count' => 60, 'reason' => 'Plan'])->assertRedirect();
     }
-    $this->get('/companies/1/reports?period=2027-01')->assertOk()->assertSee('90,000');
+    $this->get('/companies/'.fixtureKey('companies', 1).'/reports?period=2027-01')->assertOk()->assertSee('90,000');
     $this->assertDatabaseCount('budgets', 2);
-    $response = $this->get('/records/export?type=Rail&company=1&page=2')->assertDownload('Travel.xlsx');
+    $response = $this->get('/records/export?type=Rail&company='.fixtureKey('companies', 1).'&page=2')->assertDownload('Travel.xlsx');
     $path = tempnam(sys_get_temp_dir(), 'test');
     try {
         file_put_contents($path, $response->streamedContent());
@@ -37,18 +37,18 @@ test('combined reporting requires separate grants and separates scheduled volume
     $two = assignedTicket($owner, $actor, 2);
     DB::table('documents')->where('id', $one)->update(['departure' => '2026-12-31', 'status' => 'complete', 'ticket' => 'file', 'actual_price' => 456700, 'actual' => json_encode(['depart' => '2027-01-01 00:30'])]);
     DB::table('documents')->where('id', $two)->update(['type' => 'Flight', 'status' => 'complete', 'ticket' => 'file', 'actual_price' => 200000]);
-    $url = '/companies/1/reports';
+    $url = '/companies/'.fixtureKey('companies', 1).'/reports';
     $filter = '?period=2027-01&combined=1';
     $this->actingAs($actor)->get($url.$filter)->assertForbidden();
     $this->get($url.'/export'.$filter)->assertForbidden();
-    DB::table('memberships')->where('user_id', $actor->id)->where('company_id', 2)->update(['permissions' => '["reports","combined"]']);
+    DB::table('memberships')->where('user_id', $actor->id)->where('company_id', fixtureKey('companies', 2))->update(['permissions' => '["reports","combined"]']);
     $response = $this->get($url.$filter)->assertOk()->assertSee('656,700')->assertSee('2027-12')->assertSee('2027-01');
     $sections = $response->viewData('sections');
-    expect($sections[1]['totals']['2027-01 PerDin']['rail'])->toBe(0)
-        ->and($sections[1]['totals']['2027-01 PerDin']['actual'])->toBe(456700)
-        ->and($sections[2]['totals']['2027-01 PerDin']['flight_issued'])->toBe(1);
+    expect($sections[fixtureKey('companies', 1)]['totals']['2027-01 PerDin']['rail'])->toBe(0)
+        ->and($sections[fixtureKey('companies', 1)]['totals']['2027-01 PerDin']['actual'])->toBe(456700)
+        ->and($sections[fixtureKey('companies', 2)]['totals']['2027-01 PerDin']['flight_issued'])->toBe(1);
     $this->get($url.'/export'.$filter)->assertForbidden();
-    DB::table('memberships')->where('user_id', $actor->id)->where('company_id', 2)->update(['permissions' => '["reports","combined","export"]']);
+    DB::table('memberships')->where('user_id', $actor->id)->where('company_id', fixtureKey('companies', 2))->update(['permissions' => '["reports","combined","export"]']);
     $this->get($url.'/export'.$filter)->assertDownload('Finance-2027-01.xlsx');
     $this->get($url.'?period=2027-01')->assertOk()->assertDontSee('656,700')->assertSee('456,700');
     $previous = $this->get($url.'?period=2026-12')->assertOk()->viewData('sections')->first();

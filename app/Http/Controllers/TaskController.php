@@ -22,36 +22,36 @@ class TaskController extends Controller
     public function index(TaskFilter $request, ChangeService $changes): View
     {
         $data = $this->workflow->index($request->user(), $request->validated(), $request->routeIs('tasks.index'));
-        $data['reviewCount'] = $data['tasks'] && ! array_filter($request->only(['type', 'stage', 'q', 'from', 'to', 'status'])) ? $changes->listing($request->user(), true, $request->integer('company'))['items']->count() : 0;
+        $data['reviewCount'] = $data['tasks'] && ! array_filter($request->only(['type', 'stage', 'q', 'from', 'to', 'status'])) ? $changes->listing($request->user(), true, $request->validated('company'))['items']->count() : 0;
 
         return view('tasks', $data);
     }
 
-    public function show(Request $request, int $document): View
+    public function show(Request $request, string $document): View
     {
         return view('task', $this->workflow->detail($request->user(), $document));
     }
 
-    public function file(Request $request, int $document, string $kind): StreamedResponse
+    public function file(Request $request, string $document, string $kind): StreamedResponse
     {
         return $this->workflow->file($request->user(), $document, $kind);
     }
 
-    public function actual(ActualConditionRequest $request, int $document): RedirectResponse
+    public function actual(ActualConditionRequest $request, string $document): RedirectResponse
     {
         $this->workflow->actual($request->user(), $document, $request->validated());
 
         return back()->with('notice', 'Actuals saved.');
     }
 
-    public function link(LinkedTicketRequest $request, int $document, LinkedTicketService $service): RedirectResponse
+    public function link(LinkedTicketRequest $request, string $document, LinkedTicketService $service): RedirectResponse
     {
         $id = $service->create($request->user(), $document, $request->validated());
 
         return to_route('records.index')->with('notice', "Ticket #$id submitted.");
     }
 
-    public function store(DecisionRequest $request, int $document): RedirectResponse
+    public function store(DecisionRequest $request, string $document): RedirectResponse
     {
         $this->workflow->decide($request->user(), $document, $request->validated());
 

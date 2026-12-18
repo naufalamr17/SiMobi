@@ -9,7 +9,7 @@ class HistoryRequest extends FormRequest
 {
     public function authorize(AdminHistory $history): bool
     {
-        $history->administrator($this->user(), (int) $this->route('company'));
+        $history->administrator($this->user(), $this->route('company'));
 
         return true;
     }

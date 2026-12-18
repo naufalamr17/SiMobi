@@ -7,19 +7,19 @@ use Illuminate\Support\Facades\DB;
 
 class Rules
 {
-    public function templates(int $company): Collection
+    public function templates(string $company): Collection
     {
-        return DB::table('document_templates as d')->join('travel_rules as r', 'd.travel_rule_id', '=', 'r.id')->where('r.company_id', $company)->get(['d.*'])->keyBy('travel_rule_id');
+        return DB::table('document_templates as d')->join('travel_rules as r', 'd.travel_rule_id', '=', 'r.id')->where('r.company_id', $company)->get(['d.*', 'r.legacy_id as old_version'])->keyBy('travel_rule_id');
     }
 
-    public function versions(int $company): Collection
+    public function versions(string $company): Collection
     {
         return DB::table('travel_rules')->where('company_id', $company)->orderByDesc('effective')->orderByDesc('id')->get()->each(function (object $version): void {
             $version->settings = json_decode($version->settings, true);
         });
     }
 
-    public function openWork(int $company): bool
+    public function openWork(string $company): bool
     {
         return DB::table('change_requests')->where('company_id', $company)->whereIn('status', ['pending', 'fulfillment'])->exists()
             || DB::table('documents')->join('trips', 'trips.id', '=', 'documents.trip_id')->where('trips.company_id', $company)
@@ -40,7 +40,7 @@ class Rules
             ->whereNotNull('d.snapshot->approval->substitutes')->get(['d.id', 'd.stage', 'd.type', 'd.snapshot', 'd.assignee', 'd.revision', 'd.branch', 't.user_id']);
     }
 
-    public function team(int $company, string $ability, ?string $branch = null): Collection
+    public function team(string $company, string $ability, ?string $branch = null): Collection
     {
         return DB::table('memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->join('employees as e', 'e.id', '=', 'm.employee_id')
             ->where('m.company_id', $company)->where('m.active', 1)->where('u.active', 1)->where('e.active', 1)

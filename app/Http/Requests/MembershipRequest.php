@@ -10,7 +10,7 @@ class MembershipRequest extends FormRequest
 {
     public function authorize(CompanyPolicy $policy): bool
     {
-        $company = $policy->require($this->user(), (int) $this->route('company'), 'admin');
+        $company = $policy->require($this->user(), $this->route('company'), 'admin');
 
         return in_array('*', $company->branches, true);
     }

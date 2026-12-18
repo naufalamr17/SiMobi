@@ -11,7 +11,7 @@ beforeEach(function (): void {
     staffMember(2, ['admin', 'maintain', 'submit'], $this->admin);
     DB::table('memberships')->update(['branches' => '["*"]']);
     $this->manifest = ['company' => 'MLP', 'reviewer' => $this->admin->id, 'reason' => 'Synthetic reconciliation', 'records' => [
-        'ticket_requests:42' => ['owner' => $this->admin->id, 'employee' => 1, 'status' => 'complete', 'group' => 'A'],
+        'ticket_requests:42' => ['owner' => $this->admin->id, 'employee' => fixtureKey('employees'), 'status' => 'complete', 'group' => 'A'],
     ], 'totals' => ['2027-01 Flight' => ['rows' => 1, 'planned' => 125000, 'actual' => 100000, 'open' => 0, 'files' => 1]]];
     $this->row = ['id' => 42, 'nik' => '001', 'form' => '001', 'jenis' => 'PerDin', 'flight_date' => '2027-01-22', 'price' => '125000.00', 'actual_price' => 100000, 'e_ticket' => 'same.pdf'];
 });
@@ -24,7 +24,7 @@ test('rehearsal rolls back and replay keeps company-specific records and files w
         app(LegacyIntake::class)->stage($source, $this->disk->path('stage.jsonl'));
         $manifest = $this->manifest;
         $manifest['company'] = $code;
-        $manifest['records']['ticket_requests:42']['employee'] = $code === 'MLP' ? 1 : 2;
+        $manifest['records']['ticket_requests:42']['employee'] = fixtureKey('employees', $code === 'MLP' ? 1 : 2);
         $this->disk->put('manifest.json', json_encode($manifest));
         $input = ['source' => $source, 'manifest' => $this->disk->path('manifest.json')];
         $this->artisan('simobi:reconcile', $input)->expectsOutputToContain('rolled back')->assertSuccessful();
@@ -48,9 +48,9 @@ test('unresolved identity, missing evidence, open stage or differing totals bloc
     $service = app(LegacyReconciliation::class);
     $manifest = $this->manifest;
     $map = &$manifest['records']['ticket_requests:42'];
-    $map['employee'] = 2;
+    $map['employee'] = fixtureKey('employees', 2);
     expect(fn () => $service->run($source, $manifest, true))->toThrow(DomainException::class, 'HR must');
-    $map['employee'] = 1;
+    $map['employee'] = fixtureKey('employees', 1);
     $map['status'] = 'pending';
     expect(fn () => $service->run($source, $manifest, true))->toThrow(DomainException::class, 'open approval');
     $map['status'] = 'complete';
@@ -74,7 +74,7 @@ test('related records keep their original references and a verified live assignm
     $this->disk->put('stage.jsonl', collect($rows)->map(fn (array $row): string => json_encode($row))->implode("\n"));
     app(LegacyIntake::class)->stage($source, $this->disk->path('stage.jsonl'));
     $manifest = $this->manifest;
-    $common = ['owner' => $this->admin->id, 'employee' => 1, 'group' => 'A'];
+    $common = ['owner' => $this->admin->id, 'employee' => fixtureKey('employees'), 'group' => 'A'];
     $manifest['records'] = ['surat_tugas:1' => $common + ['status' => 'approved'], 'train_requests:2' => $common + ['status' => 'pending', 'route' => [$reviewer->id]], 'rabs:3' => ['owner' => $this->admin->id]];
     $service = app(LegacyReconciliation::class);
     $manifest['totals'] = $service->run($source, array_diff_key($manifest, ['totals' => true]), false)['totals'];
@@ -82,8 +82,8 @@ test('related records keep their original references and a verified live assignm
     $this->assertDatabaseCount('trips', 1);
     $this->assertDatabaseCount('budgets', 1);
     $this->assertDatabaseHas('documents', ['type' => 'Rail', 'assignee' => $reviewer->id]);
-    $this->actingAs($this->admin)->get('/trips/1')->assertOk()->assertSee('STPD-A');
-    $this->actingAs($reviewer)->get('/tasks/2')->assertOk()->assertSee('train_requests:2');
+    $this->actingAs($this->admin)->get('/trips/'.fixtureKey('trips', 1))->assertOk()->assertSee('STPD-A');
+    $this->actingAs($reviewer)->get('/tasks/'.fixtureKey('documents', 2))->assertOk()->assertSee('train_requests:2');
     $this->assertDatabaseCount('decisions', 0);
 });
 
@@ -95,7 +95,7 @@ test('onboarding aliases reference the reviewed flight without creating a duplic
     $this->disk->put('stage.jsonl', collect($rows)->map(fn (array $entry): string => json_encode($entry))->implode("\n"));
     app(LegacyIntake::class)->stage($source, $this->disk->path('stage.jsonl'));
     $manifest = $this->manifest;
-    $manifest['records'] = ['ticket_requests:42' => ['owner' => 1, 'name' => 'Synthetic', 'branch' => 'HO', 'traveler' => 'Onboarding', 'reason' => 'Onboarding', 'status' => 'rejected'], 'onboarding_user:9' => ['document' => 'ticket_requests:42']];
+    $manifest['records'] = ['ticket_requests:42' => ['owner' => fixtureKey('users'), 'name' => 'Synthetic', 'branch' => 'HO', 'traveler' => 'Onboarding', 'reason' => 'Onboarding', 'status' => 'rejected'], 'onboarding_user:9' => ['document' => 'ticket_requests:42']];
     $manifest['totals']['2027-01 Flight']['actual'] = 0;
     $manifest['totals']['2027-01 Flight']['files'] = 0;
     $service = app(LegacyReconciliation::class);
@@ -103,5 +103,5 @@ test('onboarding aliases reference the reviewed flight without creating a duplic
     expect($service->run($source, $manifest, true)['replayed'])->toBe(2);
     $this->assertDatabaseCount('documents', 1);
     $this->assertDatabaseCount('users', 1);
-    $this->assertDatabaseHas('legacy_records', ['source_table' => 'onboarding_user', 'target_id' => 1]);
+    $this->assertDatabaseHas('legacy_records', ['source_table' => 'onboarding_user', 'target_id' => fixtureKey('documents')]);
 });

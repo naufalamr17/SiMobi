@@ -16,7 +16,7 @@ class NoticeService
 {
     public function __construct(private Notices $outbox, private Rules $rules, private Directory $directory, private WorkQueue $queue, private Changes $changes) {}
 
-    public function document(int $company, int $id): void
+    public function document(string $company, string $id): void
     {
         $doc = $this->queue->lock($id);
         $reference = "$id-$doc->revision";
@@ -31,7 +31,7 @@ class NoticeService
         }
     }
 
-    public function review(object $company, int $id): void
+    public function review(object $company, string $id): void
     {
         $item = $this->changes->find($id);
         $reviewers = $this->changes->reviewers($company->id, $item->user_id, $item->employee_id, $item->trip_id);

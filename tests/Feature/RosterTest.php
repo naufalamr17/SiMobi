@@ -18,13 +18,13 @@ test('plan preview flags invalid dates and double import preserves two periods a
     (new Xlsx($book))->save('php://output');
     $file = UploadedFile::fake()->createWithContent('plan.xlsx', ob_get_clean());
     $period = '2027-01';
-    $result = $this->actingAs($staff)->post('/companies/1/roster/preview', compact('period', 'file'))->assertOk()->assertSee('Row 4')->assertSee('2 new rows');
+    $result = $this->actingAs($staff)->post('/companies/'.fixtureKey('companies', 1).'/roster/preview', compact('period', 'file'))->assertOk()->assertSee('Row 4')->assertSee('2 new rows');
     $batch = $result->viewData('batch');
     $this->assertDatabaseCount('roster_plans', 0);
     foreach ([2, 0] as $count) {
-        $this->post('/companies/1/roster/import', compact('period', 'batch'))->assertSessionHas('notice', "$count plans imported.");
+        $this->post('/companies/'.fixtureKey('companies', 1).'/roster/import', compact('period', 'batch'))->assertSessionHas('notice', "$count plans imported.");
     }
     $this->assertDatabaseCount('roster_plans', 2);
     $this->assertDatabaseHas('roster_plans', ['nik' => '001']);
-    $this->get('/companies/2/roster')->assertForbidden();
+    $this->get('/companies/'.fixtureKey('companies', 2).'/roster')->assertForbidden();
 });

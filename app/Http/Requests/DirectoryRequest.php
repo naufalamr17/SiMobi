@@ -13,7 +13,7 @@ class DirectoryRequest extends FormRequest
         if (! $this->route('company')) {
             return (bool) $this->user()->can_create_company;
         }
-        $policy->require($this->user(), (int) $this->route('company'), $this->routeIs('companies.*') ? 'admin' : 'maintain');
+        $policy->require($this->user(), $this->route('company'), $this->routeIs('companies.*') ? 'admin' : 'maintain');
 
         return true;
     }
@@ -29,10 +29,10 @@ class DirectoryRequest extends FormRequest
             ];
         }
 
-        return self::employeeRules((int) $this->route('company'), (int) $this->route('employee')) + ['active' => 'required|boolean'];
+        return self::employeeRules($this->route('company'), $this->route('employee')) + ['active' => 'required|boolean'];
     }
 
-    public static function employeeRules(int $company, int $employee = 0): array
+    public static function employeeRules(string $company, ?string $employee = null): array
     {
         return ['name' => 'required|string|max:120',
             'nik' => ['required', 'alpha_dash:ascii', 'max:60', Rule::unique('employees')->where('company_id', $company)->ignore($employee)],

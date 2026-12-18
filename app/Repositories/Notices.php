@@ -4,13 +4,14 @@ namespace App\Repositories;
 
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class Notices
 {
-    public function add(int $company, ?int $user, string $event, string $reference, string $route, array $parameters = [], ?string $backup = null): void
+    public function add(string $company, ?string $user, string $event, string $reference, string $route, array $parameters = [], ?string $backup = null): void
     {
         $key = hash('sha256', json_encode([$company, $user, $event, $reference, $backup]));
-        DB::table('travel_notices')->insertOrIgnore([
+        DB::table('travel_notices')->insertOrIgnore(['id' => (string) Str::uuid7(),
             'company_id' => $company, 'user_id' => $user, 'event' => $event, 'fingerprint' => $key,
             'payload' => encrypt(compact('route', 'parameters', 'backup')), 'available_at' => now(), 'created_at' => now(), 'updated_at' => now(),
         ]);
@@ -40,7 +41,7 @@ class Notices
     {
         DB::table('travel_notices')->where('id', $notice->id)->update([
             'state' => $state, 'attempts' => $notice->attempts + 1, 'updated_at' => now(),
-            'closed_at' => $state === 'retry' ? null : now(), 'available_at' => now()->addMinutes(min(60, 2 ** min($notice->attempts,6))),
+            'closed_at' => $state === 'retry' ? null : now(), 'available_at' => now()->addMinutes(min(60, 2 ** min($notice->attempts, 6))),
         ]);
     }
 }

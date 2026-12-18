@@ -8,12 +8,12 @@ it('uses only authorized SiMobi figures even with a legacy query parameter', fun
     $owner = staffMember(1, ['submit']);
     $id = assignedTicket($owner, $admin);
     DB::table('documents')->where('id', $id)->update(['type' => 'Flight', 'actual_price' => 457000, 'status' => 'complete']);
-    $url = '/dashboard?company=1&period=2027-01';
+    $url = '/dashboard?company='.fixtureKey('companies', 1).'&period=2027-01';
     $this->actingAs($owner)->get($url)->assertForbidden();
     $this->actingAs($admin)->get($url.'&source=legacy')->assertOk()->assertSee('457,000')->assertDontSee('Legacy TMS');
     DB::table('memberships')->where('user_id', $admin->id)->update(['branches' => '["*"]']);
     $this->get($url)->assertOk()->assertSee('457,000')->assertSee('Flight costs by month');
-    $this->get('/dashboard?company=2')->assertForbidden();
+    $this->get('/dashboard?company='.fixtureKey('companies', 2))->assertForbidden();
     $this->get($url.'&source=legacy')->assertOk()->assertSee('457,000')->assertDontSee('name="source"', false);
 });
 

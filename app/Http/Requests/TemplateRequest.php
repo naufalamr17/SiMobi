@@ -9,7 +9,7 @@ class TemplateRequest extends FormRequest
 {
     public function authorize(CompanyPolicy $policy): bool
     {
-        $scope = $policy->require($this->user(), (int) $this->route('company'), 'admin');
+        $scope = $policy->require($this->user(), $this->route('company'), 'admin');
 
         return $policy->allows($scope, 'override') && in_array('*', $scope->branches, true);
     }

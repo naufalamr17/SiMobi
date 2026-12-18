@@ -32,13 +32,13 @@ class Itinerary
             'people.*.advance' => "nullable|$idr", 'people.*.lodging' => 'nullable|in:Hotel,Guest house,Mess,Other',
             'people.*.hotel' => 'nullable|string|max:150', 'people.*.checkin' => 'nullable|date_format:Y-m-d', 'people.*.checkout' => 'nullable|date_format:Y-m-d',
             'people.*.hotel_price' => "nullable|$idr", 'people.*.transport' => 'nullable|in:Public transport,Rental vehicle,Company vehicle,Other',
-            'people.*.rental' => "nullable|$idr", 'people.*.leave' => 'nullable|in:Plane,Reimbursement,Non Transportation', 'people.*.proof' => 'nullable|integer',
+            'people.*.rental' => "nullable|$idr", 'people.*.leave' => 'nullable|in:Plane,Reimbursement,Non Transportation', 'people.*.proof' => 'nullable|uuid',
             'people.*.legs' => 'present|array|list|max:30', 'people.*.legs.*.id' => 'required|uuid|distinct:strict',
             'people.*.legs.*.type' => 'required|in:Flight,Rail', 'people.*.legs.*.origin' => 'required|string|max:120',
             'people.*.legs.*.destination' => 'required|string|max:120', 'people.*.legs.*.carrier' => 'required|string|max:120',
             'people.*.legs.*.depart' => 'required|date_format:Y-m-d\\TH:i', 'people.*.legs.*.arrive' => 'required|date_format:Y-m-d\\TH:i',
             'people.*.legs.*.service' => 'required|in:Direct,Connecting', 'people.*.legs.*.quote' => "required|$idr",
-            'people.*.legs.*.reuse_leave' => 'sometimes|boolean', 'people.*.legs.*.remarks' => 'nullable|string|max:500', 'people.*.legs.*.proof' => 'nullable|integer',
+            'people.*.legs.*.reuse_leave' => 'sometimes|boolean', 'people.*.legs.*.remarks' => 'nullable|string|max:500', 'people.*.legs.*.proof' => 'nullable|uuid',
             'people.*.legs.*.gender' => 'required|in:Male,Female', 'people.*.legs.*.zone' => 'required|timezone', 'people.*.legs.*.arrival_zone' => 'required|timezone',
         ])->validate();
         $days = (int) CarbonImmutable::parse($data['start'])->diffInDays($data['end']) + 1;

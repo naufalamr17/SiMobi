@@ -21,48 +21,48 @@ class DirectoryController extends Controller
         return view('directory', ['records' => $this->service->companies($request->user(), $request->string('q'), $request->string('status'))]);
     }
 
-    public function company(DirectoryRequest $request, ?int $company = null): RedirectResponse
+    public function company(DirectoryRequest $request, ?string $company = null): RedirectResponse
     {
         $this->service->saveCompany($request->user(), $company, $request->validated());
 
         return back()->with('notice', 'Company saved.');
     }
 
-    public function staff(Request $request, int $company): View
+    public function staff(Request $request, string $company): View
     {
         return view('memberships', $this->service->staff($request->user(), $company));
     }
 
-    public function staffExport(Request $request, int $company): StreamedResponse
+    public function staffExport(Request $request, string $company): StreamedResponse
     {
         return $this->service->staffExport($request->user(), $company);
     }
 
-    public function grant(MembershipRequest $request, int $company): RedirectResponse
+    public function grant(MembershipRequest $request, string $company): RedirectResponse
     {
         $this->service->grant($request->user(), $company, $request->validated());
 
         return back()->with('notice', 'Company access updated.');
     }
 
-    public function batch(EmployeeBatchRequest $request, int $company): RedirectResponse
+    public function batch(EmployeeBatchRequest $request, string $company): RedirectResponse
     {
         $count = $this->service->batch($request->user(), $company, $request->validated('file'));
 
         return back()->with('notice', "$count employees added.");
     }
 
-    public function export(Request $request, int $company): StreamedResponse
+    public function export(Request $request, string $company): StreamedResponse
     {
         return $this->service->export($request->user(), $company, $request->string('q'));
     }
 
-    public function employees(Request $request, int $company): View
+    public function employees(Request $request, string $company): View
     {
         return view('directory', $this->service->employees($request->user(), $company, $request->string('q')));
     }
 
-    public function employee(DirectoryRequest $request, int $company, ?int $employee = null): RedirectResponse
+    public function employee(DirectoryRequest $request, string $company, ?string $employee = null): RedirectResponse
     {
         $this->service->saveEmployee($request->user(), $company, $employee, $request->validated());
 

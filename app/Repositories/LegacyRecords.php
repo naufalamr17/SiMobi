@@ -33,18 +33,18 @@ class LegacyRecords
         }
     }
 
-    public function staged(int $company, string $source): Collection
+    public function staged(string $company, string $source): Collection
     {
         return DB::table('legacy_records')->where('company_id', $company)->where('source', $source)->orderBy('id')->lockForUpdate()->get()
             ->keyBy(fn (object $entry): string => $entry->source_table.':'.$entry->source_key);
     }
 
-    public function target(string $table, int $id): ?object
+    public function target(string $table, string $id): ?object
     {
         return DB::table($table)->where('id', $id)->first();
     }
 
-    public function stage(int $company, string $source, string $table, array $row, ?string $issue): bool
+    public function stage(string $company, string $source, string $table, array $row, ?string $issue): bool
     {
         $key = ['company_id' => $company, 'source' => $source, 'source_table' => $table, 'source_key' => (string) $row['id']];
         $digest = hash('sha256', json_encode($row, JSON_THROW_ON_ERROR));

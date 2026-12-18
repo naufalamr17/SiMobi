@@ -24,7 +24,7 @@ test('private office previews use saved identity and payment and require scope',
     } else {
         (new Xlsx(new Spreadsheet))->save($template);
     }
-    $response = $this->actingAs($owner)->get("/documents/$id")->assertDownload('MLP-FPD-1-DRAFT.xlsx');
+    $response = $this->actingAs($owner)->get("/documents/$id")->assertDownload("MLP-FPD-$id-DRAFT.xlsx");
     $sheet = IOFactory::load($response->baseResponse->getFile()->getPathname())->getActiveSheet();
     expect($sheet->getCell('B18')->getValue())->toBe('001');
     expect((int) $sheet->getCell('B38')->getValue())->toBe(390000);
@@ -38,7 +38,7 @@ test('private office previews use saved identity and payment and require scope',
         $word->addSection()->addText('${No} ${Name}');
         $word->save($template);
     }
-    $response = $this->get("/documents/$id")->assertDownload('MLP-STPD-1-DRAFT.docx');
+    $response = $this->get("/documents/$id")->assertDownload("MLP-STPD-$id-DRAFT.docx");
     $letter = new TemplateProcessor($response->baseResponse->getFile()->getPathname());
     expect($letter->getVariables())->not->toContain('Name', 'No');
     $this->actingAs(staffMember(2, ['reports']))->get("/documents/$id")->assertNotFound();

@@ -28,7 +28,7 @@ class Workflow
         return compact('companies', 'rows', 'tasks');
     }
 
-    public function detail(User $user, int $id): array
+    public function detail(User $user, string $id): array
     {
         $companies = $this->directory->memberships($user);
         $document = $this->queue->visible($user, $companies, false)->where('d.id', $id)->firstOrFail();
@@ -77,7 +77,7 @@ class Workflow
         return compact('document', 'company', 'snapshot', 'canAct', 'history', 'actions', 'path');
     }
 
-    public function file(User $user, int $id, string $kind): StreamedResponse
+    public function file(User $user, string $id, string $kind): StreamedResponse
     {
         ['document' => $document,'snapshot' => $snapshot,'company' => $company] = $this->detail($user, $id);
         if ($kind === 'ticket') {
@@ -93,7 +93,7 @@ class Workflow
         return Storage::disk('local')->download($path, "$company->code-$kind-$id.".pathinfo($path, PATHINFO_EXTENSION));
     }
 
-    public function actual(User $user, int $id, array $values): void
+    public function actual(User $user, string $id, array $values): void
     {
         $this->directory->transaction(function () use ($user, $id, $values): void {
             $doc = $this->queue->lock($id);
@@ -114,7 +114,7 @@ class Workflow
         });
     }
 
-    public function decide(User $user, int $id, array $data, bool $ticketOnly = false): array
+    public function decide(User $user, string $id, array $data, bool $ticketOnly = false): array
     {
         return $this->directory->transaction(function () use ($user, $id, $data, $ticketOnly): array {
             $current = $this->queue->lock($id);
