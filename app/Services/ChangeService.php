@@ -20,7 +20,7 @@ class ChangeService
 {
     public function __construct(private Changes $changes, private Directory $directory, private CompanyPolicy $policy, private Trips $trips, private Itinerary $itinerary, private Rules $rules, private TravelCorrections $corrections) {}
 
-    public function listing(User $user, bool $review = false, ?int $company = null): array
+    public function listing(User $user, bool $review = false, ?string $company = null): array
     {
         $scopes = $this->directory->memberships($user);
         if ($company) {
@@ -61,7 +61,7 @@ class ChangeService
         return $this->changes->reviewers($company->id, $item->user_id, $item->employee_id, $item->trip_id)->contains($user->id);
     }
 
-    private function inScope(object $company, ?int $employee, ?int $trip): bool
+    private function inScope(object $company, ?string $employee, ?string $trip): bool
     {
         return in_array('*', $company->branches, true) || ! array_diff($this->changes->branches($employee, $trip), $company->branches);
     }
@@ -86,7 +86,7 @@ class ChangeService
     public function draft(User $user, array $data): array
     {
         $employee = $data['record_type'] === 'employee';
-        $id = (int) $data['record_id'];
+        $id = $data['record_id'];
         $source = $employee ? $this->changes->employee($id) : $this->trips->get($id);
         $company = $this->policy->require($user, $source->company_id, 'submit');
         abort_unless($employee ? $company->employee_id === $id : ($source->user_id === $user->id && $source->status === 'submitted'), 403);
@@ -109,7 +109,7 @@ class ChangeService
         });
     }
 
-    public function evidence(User $user, int $id, int $proof): StreamedResponse
+    public function evidence(User $user, string $id, string $proof): StreamedResponse
     {
         $item = $this->changes->find($id);
         $scope = $this->directory->memberships($user)->get($item->company_id);
@@ -119,7 +119,7 @@ class ChangeService
         $original = decrypt($item->original);
         $proposed = decrypt($item->proposed);
         foreach (Arr::dot($proposed) as $field => $value) {
-            if (! preg_match('/^(people\.\d+(?:\.legs\.\d+)?)\.proof$/D', $field, $match) || (int) $value !== $proof || $value === Arr::get($original, $field)) {
+            if (! preg_match('/^(people\.\d+(?:\.legs\.\d+)?)\.proof$/D', $field, $match) || $value !== $proof || $value === Arr::get($original, $field)) {
                 continue;
             }
             $reference = Arr::get($proposed, $match[1].'.id');
@@ -136,7 +136,7 @@ class ChangeService
     {
         return $this->directory->transaction(function () use ($user, $data): array {
             $employee = $data['record_type'] === 'employee';
-            $id = (int) $data['record_id'];
+            $id = $data['record_id'];
             $column = $employee ? 'employee_id' : 'trip_id';
             $source = $employee ? $this->changes->employee($id, true) : $this->trips->get($id, true);
             $scope = $this->policy->require($user, $source->company_id, 'submit');
@@ -210,7 +210,7 @@ class ChangeService
                     throw ValidationException::withMessages(["proposed.people.$index.$path" => 'This field cannot be changed.']);
                 }
                 if ($field === 'proof') {
-                    abort_unless(is_numeric($value), 422);
+                    abort_unless(Str::isUuid($value), 422);
                     if ($path !== 'proof' && ! empty($before['legs'][$match[1]]['reuse_leave'])) {
                         $updated[$index]['legs'][$match[1]]['reuse_leave'] = false;
                     }
@@ -278,7 +278,7 @@ class ChangeService
         return [$trip, $version, $result, $existing];
     }
 
-    public function decide(User $user, int $id, array $data): array
+    public function decide(User $user, string $id, array $data): array
     {
         return $this->directory->transaction(function () use ($user, $id, $data): array {
             $item = $this->changes->find($id, true);

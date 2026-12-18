@@ -14,17 +14,17 @@ class ReportController extends Controller
 {
     public function __construct(private ReportService $service) {}
 
-    public function index(ReportRequest $request, int $company): View
+    public function index(ReportRequest $request, string $company): View
     {
         return view('reports', $this->service->dashboard($request->user(), $company, $request->validated()));
     }
 
-    public function financialExport(ReportRequest $request, int $company): StreamedResponse
+    public function financialExport(ReportRequest $request, string $company): StreamedResponse
     {
         return $this->service->financialExport($request->user(), $company, $request->validated());
     }
 
-    public function budget(ReportRequest $request, int $company): RedirectResponse
+    public function budget(ReportRequest $request, string $company): RedirectResponse
     {
         $this->service->budget($request->user(), $company, $request->validated());
 

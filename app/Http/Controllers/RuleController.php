@@ -13,26 +13,26 @@ class RuleController extends Controller
 {
     public function __construct(private RuleService $rules) {}
 
-    public function index(Request $request, int $company): View
+    public function index(Request $request, string $company): View
     {
         return view('rules', $this->rules->page($request->user(), $company));
     }
 
-    public function store(RuleRequest $request, int $company): RedirectResponse
+    public function store(RuleRequest $request, string $company): RedirectResponse
     {
         $this->rules->publish($request->user(), $company, $request->validated());
 
         return back()->with('notice', 'Rule version saved.');
     }
 
-    public function delegate(RuleRequest $request, int $company, int $document): RedirectResponse
+    public function delegate(RuleRequest $request, string $company, string $document): RedirectResponse
     {
         $this->rules->delegate($request->user(), $company, $document, $request->validated());
 
         return back()->with('notice', 'Current stage reassigned to the saved substitute.');
     }
 
-    public function toggle(Request $request, int $company): RedirectResponse
+    public function toggle(Request $request, string $company): RedirectResponse
     {
         $this->rules->toggle($request->user(), $company);
 

@@ -11,15 +11,15 @@ class ApprovalMatrix
 
     public function __construct(private Rules $rules) {}
 
-    public function validate(int $company, array $paths): void
+    public function validate(string $company, array $paths): void
     {
         $previous = [];
         foreach ($paths as $index => $path) {
             $members = [];
             foreach ($path['stages'] as $stage) {
-                $members[] = (int) $stage['reviewer'];
+                $members[] = $stage['reviewer'];
                 if (! empty($stage['substitute'])) {
-                    $members[] = (int) $stage['substitute'];
+                    $members[] = $stage['substitute'];
                 }
             }
             $team = $this->rules->team($company, 'approve', $path['branch'] ?? null);
@@ -61,8 +61,8 @@ class ApprovalMatrix
             $route = [];
             $substitutes = [];
             foreach ($path['stages'] as $stage) {
-                $route[] = (int) $stage['reviewer'];
-                $substitutes[] = isset($stage['substitute']) ? (int) $stage['substitute'] : null;
+                $route[] = $stage['reviewer'];
+                $substitutes[] = isset($stage['substitute']) ? $stage['substitute'] : null;
             }
 
             return ['path' => 'Rule '.($index + 1), 'route' => $route, 'substitutes' => $substitutes, 'context' => $context, 'amount' => $amount];
@@ -70,6 +70,6 @@ class ApprovalMatrix
         $high = in_array($process, ['Flight', 'Rail'], true) && $amount >= $settings['threshold'];
         $key = $high ? 'High' : $process;
 
-        return ['path' => 'Default '.$key, 'route' => array_map('intval', $settings['routes'][$key] ?? []), 'substitutes' => [], 'context' => $context, 'amount' => $amount];
+        return ['path' => 'Default '.$key, 'route' => $settings['routes'][$key] ?? [], 'substitutes' => [], 'context' => $context, 'amount' => $amount];
     }
 }

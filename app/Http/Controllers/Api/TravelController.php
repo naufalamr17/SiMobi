@@ -19,7 +19,7 @@ use Illuminate\View\View;
 class TravelController extends Controller
 {
     /** tripStatus · submitting staff · TripStatusResource */
-    public function status(Request $request, int $id, TripService $service): JsonResponse
+    public function status(Request $request, string $id, TripService $service): JsonResponse
     {
         $resource = new TripStatusResource($service->detail($request->user(), $id));
 
@@ -27,7 +27,7 @@ class TravelController extends Controller
     }
 
     /** ticketDecision · assigned approver · DecisionRequest */
-    public function ticket(DecisionRequest $request, int $id, Workflow $service): JsonResponse
+    public function ticket(DecisionRequest $request, string $id, Workflow $service): JsonResponse
     {
         return ApiResponse::success($service->decide($request->user(), $id, $request->validated(), true), 'Decision recorded', 201);
     }
@@ -39,7 +39,7 @@ class TravelController extends Controller
     }
 
     /** reviewChange · eligible admin · ReviewRequest */
-    public function review(ReviewRequest $request, int $id, ChangeService $service): JsonResponse
+    public function review(ReviewRequest $request, string $id, ChangeService $service): JsonResponse
     {
         return ApiResponse::success($service->decide($request->user(), $id, $request->validated()), 'Review saved', 201);
     }

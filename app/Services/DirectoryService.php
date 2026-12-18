@@ -23,7 +23,7 @@ class DirectoryService
             && str_contains(mb_strtolower("$company->code $company->name $company->legal_name"), mb_strtolower($search)));
     }
 
-    public function saveCompany(User $user, ?int $id, array $data): void
+    public function saveCompany(User $user, ?string $id, array $data): void
     {
         $this->directory->transaction(function () use ($user, $id, $data): void {
             $before = $id ? $this->policy->require($user, $id, 'admin') : null;
@@ -47,7 +47,7 @@ class DirectoryService
         });
     }
 
-    private function administrator(User $actor, int $id): object
+    private function administrator(User $actor, string $id): object
     {
         $company = $this->policy->require($actor, $id, 'admin');
         abort_unless(in_array('*', $company->branches, true), 403);
@@ -55,7 +55,7 @@ class DirectoryService
         return $company;
     }
 
-    public function staff(User $actor, int $id): array
+    public function staff(User $actor, string $id): array
     {
         $company = $this->administrator($actor, $id);
         $members = $this->directory->staff($id);
@@ -64,7 +64,7 @@ class DirectoryService
         return compact('members', 'employees', 'company');
     }
 
-    public function staffExport(User $actor, int $id): StreamedResponse
+    public function staffExport(User $actor, string $id): StreamedResponse
     {
         $company = $this->administrator($actor, $id);
         $this->policy->require($actor, $id, 'export');
@@ -78,7 +78,7 @@ class DirectoryService
         return app(ReportService::class)->spreadsheet(['company', 'nik', 'name', 'email', 'department', 'position', 'branch', 'role', 'status'], $rows, "$company->code-users");
     }
 
-    public function grant(User $actor, int $id, array $data): void
+    public function grant(User $actor, string $id, array $data): void
     {
         $this->directory->transaction(function () use ($actor, $id, $data): void {
             $this->directory->company($id);
@@ -126,7 +126,7 @@ class DirectoryService
 
     public const COLUMNS = ['nik', 'name', 'branch', 'position', 'organization', 'grade', 'phone', 'poh', 'accommodation'];
 
-    public function batch(User $actor, int $id, UploadedFile $file): int
+    public function batch(User $actor, string $id, UploadedFile $file): int
     {
         return $this->directory->transaction(function () use ($actor, $id, $file): int {
             $this->directory->company($id);
@@ -167,7 +167,7 @@ class DirectoryService
         });
     }
 
-    public function export(User $user, int $id, string $search): StreamedResponse
+    public function export(User $user, string $id, string $search): StreamedResponse
     {
         $company = $this->policy->require($user, $id, 'maintain');
         abort_unless($this->policy->allows($company, 'export'), 403);
@@ -179,7 +179,7 @@ class DirectoryService
         return app(ReportService::class)->spreadsheet(['company', ...$fields], $rows, "$company->code-employees");
     }
 
-    public function employees(User $user, int $id, string $search): array
+    public function employees(User $user, string $id, string $search): array
     {
         $company = $this->policy->require($user, $id, 'maintain');
         $employees = $this->directory->employees($company)->whereAny(['name', 'nik', 'branch'], 'like', "%$search%")->orderBy('name')->orderBy('id')->paginate(15)->withQueryString();
@@ -192,7 +192,7 @@ class DirectoryService
         return preg_replace('/^(?:\\+?62|0)/', '+62', $number);
     }
 
-    public function saveEmployee(User $user, int $id, ?int $employee, array $data): void
+    public function saveEmployee(User $user, string $id, ?string $employee, array $data): void
     {
         $this->directory->transaction(function () use ($user, $id, $employee, $data): void {
             $company = $this->policy->require($user, $id, 'maintain', $data['branch']);

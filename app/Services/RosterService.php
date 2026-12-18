@@ -19,7 +19,7 @@ class RosterService
 {
     public function __construct(private Directory $directory, private CompanyPolicy $policy, private Roster $roster) {}
 
-    public function index(User $user, int $id, array $data): array
+    public function index(User $user, string $id, array $data): array
     {
         $company = $this->policy->require($user, $id, 'maintain');
         $period = $data['period'] ?? now($company->timezone)->format('Y-m');
@@ -62,7 +62,7 @@ class RosterService
         return compact('company', 'period', 'plans', 'unmatched', 'canOverride', 'canExport');
     }
 
-    public function export(User $user, int $id, array $data, ReportService $reports): StreamedResponse
+    public function export(User $user, string $id, array $data, ReportService $reports): StreamedResponse
     {
         $this->policy->require($user, $id, 'export');
         ['company' => $company,'period' => $period,'plans' => $plans,'unmatched' => $unmatched] = $this->index($user, $id, $data);
@@ -90,7 +90,7 @@ class RosterService
         return $reports->spreadsheet(['Company', 'Status', 'NIK', 'Name', 'Plan start', 'Plan end', 'Plan IDR', 'Leave ID', 'Transaction', 'Leave start', 'Allowance IDR', 'Roster travel', 'Roster IDR', 'Roster source', 'Roster tickets', 'Onsite travel', 'Onsite IDR', 'Onsite source', 'Onsite tickets'], $rows, "Roster-$company->code-$period");
     }
 
-    public function preview(User $user, int $id, array $data): array
+    public function preview(User $user, string $id, array $data): array
     {
         $company = $this->policy->require($user, $id, 'maintain');
         $period = $data['period'];
@@ -149,7 +149,7 @@ class RosterService
         return compact('batch', 'valid', 'messages');
     }
 
-    public function save(User $user, int $id, array $data): string
+    public function save(User $user, string $id, array $data): string
     {
         return $this->directory->transaction(function () use ($user, $id, $data): string {
             $this->directory->company($id);

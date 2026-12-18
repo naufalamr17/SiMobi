@@ -13,19 +13,19 @@ class HistoryController extends Controller
 {
     public function __construct(private AdminHistory $history) {}
 
-    public function index(Request $request, int $company): View
+    public function index(Request $request, string $company): View
     {
         return view('history', $this->history->listing($request->user(), $company, $request->string('q')->limit(100, '')->toString(), $request->boolean('deleted')));
     }
 
-    public function destroy(HistoryRequest $request, int $company, string $subject, int $record): RedirectResponse
+    public function destroy(HistoryRequest $request, string $company, string $subject, string $record): RedirectResponse
     {
         $this->history->remove($request->user(), $company, $subject, $record, $request->validated('reason'));
 
         return to_route('history.index', [$company, 'deleted' => 1])->with('notice', 'Deleted. Restore from Activity log under Deleted records.');
     }
 
-    public function undo(HistoryRequest $request, int $company, int $audit): RedirectResponse
+    public function undo(HistoryRequest $request, string $company, string $audit): RedirectResponse
     {
         $this->history->undo($request->user(), $company, $audit, $request->validated('reason'));
 

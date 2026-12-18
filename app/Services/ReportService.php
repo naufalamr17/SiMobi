@@ -20,7 +20,7 @@ class ReportService
 
     public function __construct(private Directory $directory, private CompanyPolicy $policy, private Reports $reports, private WorkQueue $queue) {}
 
-    public function budget(User $user, int $id, array $data): void
+    public function budget(User $user, string $id, array $data): void
     {
         $this->directory->transaction(function () use ($user, $id, $data): void {
             $company = $this->policy->require($user, $id, 'maintain');
@@ -31,7 +31,7 @@ class ReportService
         });
     }
 
-    public function dashboard(User $user, int $id, array $filters): array
+    public function dashboard(User $user, string $id, array $filters): array
     {
         $company = $this->policy->require($user, $id, 'reports');
         $eligible = $this->directory->memberships($user)->filter(fn (object $scope): bool => $this->policy->allows($scope, 'reports') && $this->policy->allows($scope, 'combined'));
@@ -46,7 +46,7 @@ class ReportService
         return compact('company', 'period', 'combined', 'canCombine', 'canExport', 'sections');
     }
 
-    public function financialExport(User $user, int $id, array $filters): StreamedResponse
+    public function financialExport(User $user, string $id, array $filters): StreamedResponse
     {
         $dashboard = $this->dashboard($user, $id, $filters);
         abort_unless($dashboard['canExport'], 403);
@@ -74,7 +74,7 @@ class ReportService
         return array_replace(array_fill_keys(array_keys(self::HEADINGS), 0), array_intersect_key($row, self::HEADINGS));
     }
 
-    public function summary(User $user, int $id, array $filters): array
+    public function summary(User $user, string $id, array $filters): array
     {
         $company = $this->policy->require($user, $id, 'reports');
         $today = now($company->timezone)->toDateString();

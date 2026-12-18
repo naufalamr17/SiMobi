@@ -17,7 +17,9 @@ class ChangeController extends Controller
 
     public function index(Request $request): View
     {
-        return view('changes', $this->service->listing($request->user(), $request->routeIs('changes.review'), $request->integer('company')));
+        $filters = $request->validate(['company' => 'nullable|uuid']);
+
+        return view('changes', $this->service->listing($request->user(), $request->routeIs('changes.review'), $filters['company'] ?? null));
     }
 
     public function draft(ChangeRequest $request): array
@@ -25,7 +27,7 @@ class ChangeController extends Controller
         return $this->service->draft($request->user(), $request->validated());
     }
 
-    public function evidence(Request $request, int $change, int $proof): StreamedResponse
+    public function evidence(Request $request, string $change, string $proof): StreamedResponse
     {
         return $this->service->evidence($request->user(), $change, $proof);
     }
@@ -37,7 +39,7 @@ class ChangeController extends Controller
         return to_route('changes.index')->with('notice', 'Change #'.$result['id'].' submitted.');
     }
 
-    public function decide(ReviewRequest $request, int $change): RedirectResponse
+    public function decide(ReviewRequest $request, string $change): RedirectResponse
     {
         $result = $this->service->decide($request->user(), $change, $request->validated());
 

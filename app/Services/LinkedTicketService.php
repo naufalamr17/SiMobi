@@ -17,9 +17,9 @@ class LinkedTicketService
 {
     public function __construct(private Directory $directory, private WorkQueue $queue, private Trips $trips, private CompanyPolicy $policy, private Rules $rules, private ApprovalMatrix $matrix) {}
 
-    public function create(User $user, int $id, array $data): int
+    public function create(User $user, string $id, array $data): string
     {
-        return $this->directory->transaction(function () use ($user, $id, $data): int {
+        return $this->directory->transaction(function () use ($user, $id, $data): string {
             $original = $this->queue->lock($id);
             $trip = $this->trips->get($original->trip_id, true);
             $kind = $data['kind'];

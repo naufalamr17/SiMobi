@@ -5,14 +5,14 @@ use Symfony\Component\HttpFoundation\Response;
 $operations = [
     '/api/v2/trips/{id}/status' => ['tripStatus', 'Read your trip', []],
     '/api/v2/tickets/{id}/decisions' => ['ticketDecision', 'Decide an assigned ticket', ['decision' => 'approve', 'revision' => 1, 'remarks' => 'Verified', 'detail' => '']],
-    '/api/v2/change-requests' => ['proposeChange', 'Submit a correction for your record', ['record_type' => 'employee', 'record_id' => 1, 'revision' => 1, 'reason' => 'Office move', 'proposed' => ['poh' => 'Jakarta']]],
+    '/api/v2/change-requests' => ['proposeChange', 'Submit a correction for your record', ['record_type' => 'employee', 'record_id' => '01942dd0-50b2-76f1-94e2-dccd55c15a56', 'revision' => 1, 'reason' => 'Office move', 'proposed' => ['poh' => 'Jakarta']]],
     '/api/v2/change-requests/{id}/decisions' => ['reviewChange', 'Review as company administrator', ['decision' => 'reject', 'reason' => 'Evidence required']],
 ];
 $paths = [];
 foreach ($operations as $path => [$id,$summary,$example]) {
     $operation = ['operationId' => $id, 'summary' => $summary];
     if (str_contains($path, '{id}')) {
-        $operation['parameters'] = [['name' => 'id', 'in' => 'path', 'required' => true, 'schema' => ['type' => 'integer', 'minimum' => 1]]];
+        $operation['parameters'] = [['name' => 'id', 'in' => 'path', 'required' => true, 'schema' => ['type' => 'string', 'format' => 'uuid']]];
     }
     if ($example) {
         $properties = [];

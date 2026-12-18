@@ -41,7 +41,7 @@ class CompanyPolicy
         return ! $branch || in_array('*', $company->branches, true) || in_array($branch, $company->branches, true);
     }
 
-    public function require(User $user, int $id, string $ability, ?string $branch = null): object
+    public function require(User $user, string $id, string $ability, ?string $branch = null): object
     {
         $company = $this->directory->memberships($user)->get($id);
         abort_unless($company && $this->allows($company, $ability, $branch), 403);

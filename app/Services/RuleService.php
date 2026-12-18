@@ -14,7 +14,7 @@ class RuleService
 {
     public function __construct(private Directory $directory, private CompanyPolicy $policy, private Rules $rules, private ApprovalMatrix $matrix) {}
 
-    public function page(User $user, int $id): array
+    public function page(User $user, string $id): array
     {
         $company = $this->policy->require($user, $id, 'admin');
         $versions = $this->rules->versions($id);
@@ -49,7 +49,7 @@ class RuleService
         return compact('company', 'versions', 'approvers', 'pending', 'examples', 'templates');
     }
 
-    private function substitute(object $document): ?int
+    private function substitute(object $document): ?string
     {
         $approval = json_decode($document->snapshot, true)['approval'] ?? null;
         $substitute = $approval['substitutes'][$document->stage] ?? null;
@@ -57,7 +57,7 @@ class RuleService
         return $substitute && $document->assignee === ($approval['route'][$document->stage] ?? null) ? $substitute : null;
     }
 
-    public function delegate(User $user, int $company, int $id, array $data): void
+    public function delegate(User $user, string $company, string $id, array $data): void
     {
         $this->directory->transaction(function () use ($user, $company, $id, $data): void {
             $document = app(WorkQueue::class)->lock($id);
@@ -76,7 +76,7 @@ class RuleService
         });
     }
 
-    public function publish(User $user, int $id, array $data): void
+    public function publish(User $user, string $id, array $data): void
     {
         $this->directory->transaction(function () use ($user, $id, $data): void {
             $company = $this->directory->company($id);
@@ -114,7 +114,7 @@ class RuleService
         });
     }
 
-    public function toggle(User $user, int $id): void
+    public function toggle(User $user, string $id): void
     {
         $this->directory->transaction(function () use ($user, $id): void {
             $company = $this->directory->company($id);

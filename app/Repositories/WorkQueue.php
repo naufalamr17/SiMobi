@@ -18,7 +18,7 @@ class WorkQueue
             ->get(['id'])->contains(fn (object $item): bool => $document->link_type === "correction-$item->id" || $this->linked($document->id, "correction-$item->id"));
     }
 
-    public function linked(int $id, string $kind): bool
+    public function linked(string $id, string $kind): bool
     {
         return DB::table('documents')->where('parent_id', $id)->where('link_type', $kind)->exists();
     }
@@ -91,20 +91,20 @@ class WorkQueue
         return $query->orderBy('d.departure')->orderBy('d.id');
     }
 
-    public function reviewers(int $company, array $ids): Collection
+    public function reviewers(string $company, array $ids): Collection
     {
         return DB::table('memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')
             ->leftJoin('employees as e', 'e.id', '=', 'm.employee_id')->where('m.company_id', $company)
             ->whereIn('m.user_id', $ids)->get(['m.user_id', 'u.name', 'e.position'])->keyBy('user_id');
     }
 
-    public function history(int $id): Collection
+    public function history(string $id): Collection
     {
         return DB::table('decisions')->join('users', 'users.id', '=', 'decisions.user_id')->where('document_id', $id)
             ->select('decisions.*', DB::raw('COALESCE(decisions.actor_name, users.name) as name'))->orderBy('decisions.id')->get();
     }
 
-    public function lock(int $id): object
+    public function lock(string $id): object
     {
         return DB::table('documents')->where('id', $id)->lockForUpdate()->firstOrFail();
     }

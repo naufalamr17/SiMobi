@@ -25,7 +25,7 @@ test('assigned users decide once and issue rail with an explicit zero actual', f
     $url = "/tasks/$document";
     $this->actingAs($outside)->get($url)->assertNotFound();
     $this->post($url, ['decision' => 'approve', 'revision' => 1])->assertForbidden();
-    $this->actingAs($actor)->get('/tasks?company=1&type=Rail')->assertOk()->assertSee('Passenger');
+    $this->actingAs($actor)->get('/tasks?company='.fixtureKey('companies', 1).'&type=Rail')->assertOk()->assertSee('Passenger');
     $this->get($url)->assertOk();
     $this->post($url, ['decision' => 'reject', 'revision' => 1])->assertSessionHasErrors(['remarks', 'detail']);
     $this->post($url, ['decision' => 'approve', 'revision' => 1])->assertRedirect();

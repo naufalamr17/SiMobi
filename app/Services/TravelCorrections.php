@@ -14,7 +14,7 @@ class TravelCorrections
 {
     public function __construct(private Directory $directory, private Trips $trips, private Rules $rules, private Notices $notices, private NoticeService $notifications) {}
 
-    public function current(int $trip): Collection
+    public function current(string $trip): Collection
     {
         $documents = $this->trips->documents($trip, true);
         $active = $documents->whereNull('parent_id')->values();

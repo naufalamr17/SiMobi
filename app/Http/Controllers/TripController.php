@@ -24,34 +24,34 @@ class TripController extends Controller
         return to_route('trips.show', $this->service->create($request->user(), $request->validated('company'), $request->validated('reason', 'PerDin')));
     }
 
-    public function show(Request $request, int $trip): View
+    public function show(Request $request, string $trip): View
     {
         return view('trip', $this->service->detail($request->user(), $trip));
     }
 
-    public function session(Request $request, int $trip): JsonResponse
+    public function session(Request $request, string $trip): JsonResponse
     {
         $source = $this->service->owned($request->user(), $trip);
 
         return response()->json(['csrf' => csrf_token(), 'revision' => $source->revision, 'status' => $source->status])->header('Cache-Control', 'no-store');
     }
 
-    public function copy(TripRequest $request, int $trip): array
+    public function copy(TripRequest $request, string $trip): array
     {
         return ['url' => route('trips.show', $this->service->copy($request->user(), $trip, $request->validated()))];
     }
 
-    public function save(TripRequest $request, int $trip): array
+    public function save(TripRequest $request, string $trip): array
     {
         return $this->service->save($request->user(), $trip, $request->validated());
     }
 
-    public function upload(TripRequest $request, int $trip): array
+    public function upload(TripRequest $request, string $trip): array
     {
         return ['proof' => $this->service->upload($request->user(), $trip, $request->validated('leg'), $request->validated('file'), $request->routeIs('changes.upload'))];
     }
 
-    public function submit(TripRequest $request, int $trip): array
+    public function submit(TripRequest $request, string $trip): array
     {
         return $this->service->submit($request->user(), $trip, $request->validated());
     }

@@ -15,7 +15,7 @@ class AdminHistory
 
     public function __construct(private Directory $directory, private CompanyPolicy $policy, private History $history) {}
 
-    public function administrator(User $actor, int $id): object
+    public function administrator(User $actor, string $id): object
     {
         $company = $this->policy->require($actor, $id, 'admin');
         abort_unless(in_array('*', $company->branches, true), 403);
@@ -32,7 +32,7 @@ class AdminHistory
         foreach ($parameters as $parameter) {
             $key = $route->parameter($parameter);
             if ($key) {
-                $id = $this->history->context($parameter, (int) $key);
+                $id = $this->history->context($parameter, $key);
                 break;
             }
         }
@@ -41,19 +41,19 @@ class AdminHistory
                 'tripStatus' => 'trip', 'ticketDecision' => 'document', 'reviewChange' => 'change', default => null,
             };
             if ($parameter) {
-                $id = $this->history->context($parameter, (int) $route->parameter('id'));
+                $id = $this->history->context($parameter, $route->parameter('id'));
             }
         }
         $companies = $this->directory->memberships($actor);
         if ($id && is_scalar($id)) {
-            $companies = $companies->only((int) $id);
+            $companies = $companies->only($id);
         }
         foreach ($companies as $company) {
             $this->directory->audit($company->id, $actor, 'activity.'.$name, ['method' => $request->method()]);
         }
     }
 
-    public function listing(User $actor, int $id, string $search, bool $deleted): array
+    public function listing(User $actor, string $id, string $search, bool $deleted): array
     {
         $company = $this->administrator($actor, $id);
         $entries = $this->history->entries($id, $search, $deleted);
@@ -98,7 +98,7 @@ class AdminHistory
         abort_if($table === 'roster_plans' && $row->document_id !== null, 409);
     }
 
-    public function remove(User $actor, int $id, string $table, int $key, string $reason): void
+    public function remove(User $actor, string $id, string $table, string $key, string $reason): void
     {
         abort_unless(in_array($table, self::REMOVABLE, true), 404);
         $this->directory->transaction(function () use ($actor, $id, $table, $key, $reason): void {
@@ -119,7 +119,7 @@ class AdminHistory
         });
     }
 
-    public function undo(User $actor, int $id, int $audit, string $reason): void
+    public function undo(User $actor, string $id, string $audit, string $reason): void
     {
         $this->directory->transaction(function () use ($actor, $id, $audit, $reason): void {
             $this->directory->company($id);
@@ -129,7 +129,17 @@ class AdminHistory
             abort_unless(in_array($table, [...self::REMOVABLE, 'companies'], true) && ! $entry->reverses, 409);
             $data = decrypt($entry->details);
             $current = $this->history->record($id, $table, $entry->record_id);
-            abort_unless((array) $current === (array) $data['after'], 409, 'This record changed again. Review the latest version.');
+            $actual = (array) $current;
+            $expected = (array) $data['after'];
+            foreach (['payload', 'branches', 'permissions', 'numbers', 'source'] as $field) {
+                if (isset($actual[$field], $expected[$field])) {
+                    $actual[$field] = json_decode($actual[$field], true);
+                    $expected[$field] = json_decode($expected[$field], true);
+                }
+            }
+            ksort($actual);
+            ksort($expected);
+            abort_unless($actual === $expected, 409, 'This record changed again. Review the latest version.');
             $restore = $data['before'];
             $this->guard($scope, $actor, $table, $current, $restore);
             $values = (array) $restore;

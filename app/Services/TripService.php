@@ -8,6 +8,7 @@ use App\Repositories\Directory;
 use App\Repositories\Rules;
 use App\Repositories\Trips;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class TripService
@@ -22,7 +23,7 @@ class TripService
         return compact('companies', 'trips');
     }
 
-    private function active(User $user, int $id): object
+    private function active(User $user, string $id): object
     {
         $company = $this->policy->require($user, $id, 'submit');
         $today = now($company->timezone)->toDateString();
@@ -31,14 +32,14 @@ class TripService
         return $company;
     }
 
-    public function create(User $user, int $id, string $reason = 'PerDin'): int
+    public function create(User $user, string $id, string $reason = 'PerDin'): string
     {
         $this->active($user, $id);
 
         return $this->directory->save('trips', ['user_id' => $user->id, 'company_id' => $id, 'reason' => $reason, 'payload' => json_encode(['reason' => $reason, 'people' => []])]);
     }
 
-    public function owned(User $user, int $id, bool $lock = false): object
+    public function owned(User $user, string $id, bool $lock = false): object
     {
         $trip = $this->trips->get($id, $lock);
         abort_unless($trip->user_id === $user->id, 403);
@@ -50,7 +51,7 @@ class TripService
         return $trip;
     }
 
-    public function detail(User $user, int $id): array
+    public function detail(User $user, string $id): array
     {
         $trip = $this->owned($user, $id);
         $company = $this->policy->require($user, $trip->company_id, 'submit');
@@ -60,7 +61,7 @@ class TripService
         return compact('trip', 'company', 'employees', 'documents');
     }
 
-    public function save(User $user, int $id, array $data): array
+    public function save(User $user, string $id, array $data): array
     {
         return $this->directory->transaction(function () use ($user, $id, $data): array {
             $trip = $this->owned($user, $id, true);
@@ -73,9 +74,9 @@ class TripService
         });
     }
 
-    public function copy(User $user, int $sourceId, array $data): int
+    public function copy(User $user, string $sourceId, array $data): string
     {
-        return $this->directory->transaction(function () use ($user, $sourceId, $data): int {
+        return $this->directory->transaction(function () use ($user, $sourceId, $data): string {
             $source = $this->owned($user, $sourceId, true);
             abort_unless($source->status === 'draft' && (int) $data['revision'] < $source->revision, 409);
             $copy = $this->create($user, $source->company_id);
@@ -93,18 +94,18 @@ class TripService
         });
     }
 
-    private function copyProof(int $source, int $copy, array $item): array
+    private function copyProof(string $source, string $copy, array $item): array
     {
         if (isset($item['proof'])) {
-            abort_unless(is_string($item['id'] ?? null) && is_numeric($item['proof']), 422);
-            $proof = $this->trips->proof($source, $item['id'], (int) $item['proof']);
+            abort_unless(is_string($item['id'] ?? null) && Str::isUuid($item['proof']), 422);
+            $proof = $this->trips->proof($source, $item['id'], $item['proof']);
             $item['proof'] = $this->directory->save('proofs', ['trip_id' => $copy, 'leg' => $proof->leg, 'path' => $proof->path, 'name' => $proof->name]);
         }
 
         return $item;
     }
 
-    public function upload(User $user, int $id, string $leg, UploadedFile $file, bool $change = false): int
+    public function upload(User $user, string $id, string $leg, UploadedFile $file, bool $change = false): string
     {
         $trip = $this->owned($user, $id);
         $this->active($user, $trip->company_id);
@@ -124,7 +125,7 @@ class TripService
         return $this->directory->save('proofs', ['trip_id' => $id, 'leg' => $leg, 'path' => $path, 'name' => mb_substr($file->getClientOriginalName(), 0, 240)]);
     }
 
-    public function submit(User $user, int $id, array $data): array
+    public function submit(User $user, string $id, array $data): array
     {
         return $this->directory->transaction(function () use ($user, $id, $data): array {
             $trip = $this->owned($user, $id, true);

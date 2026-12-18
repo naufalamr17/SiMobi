@@ -26,7 +26,7 @@ class Trips
         })->latest('id')->paginate(15);
     }
 
-    public function get(int $id, bool $lock = false): object
+    public function get(string $id, bool $lock = false): object
     {
         $trip = DB::table('trips')->whereNull('deleted_at')->where('id', $id)->when($lock, fn ($query) => $query->lockForUpdate())->firstOrFail();
         $trip->payload = json_decode($trip->payload, true);
@@ -35,12 +35,12 @@ class Trips
         return $trip;
     }
 
-    public function documents(int $trip, bool $lock = false): Collection
+    public function documents(string $trip, bool $lock = false): Collection
     {
         return DB::table('documents')->where('trip_id', $trip)->orderBy('id')->when($lock, fn ($query) => $query->lockForUpdate())->get();
     }
 
-    public function proof(int $trip, string $leg, int $id): object
+    public function proof(string $trip, string $leg, string $id): object
     {
         return DB::table('proofs')->where('trip_id', $trip)->where('leg', $leg)->where('id', $id)->firstOrFail();
     }

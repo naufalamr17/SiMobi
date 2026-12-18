@@ -7,6 +7,7 @@ use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class Directory
 {
@@ -37,12 +38,12 @@ class Directory
             ->when(! in_array('*', $company->branches, true), fn (Builder $query) => $query->whereIn('branch', $company->branches));
     }
 
-    public function company(int $id): object
+    public function company(string $id): object
     {
         return DB::table('companies')->where('id', $id)->lockForUpdate()->firstOrFail();
     }
 
-    public function save(string $table, array $data, ?int $id = null): int
+    public function save(string $table, array $data, ?string $id = null): string
     {
         $data['updated_at'] = now();
         if ($id) {
@@ -51,10 +52,13 @@ class Directory
             return $id;
         }
 
-        return DB::table($table)->insertGetId($data + ['created_at' => now()]);
+        $id = (string) Str::uuid7();
+        DB::table($table)->insert(['id' => $id] + $data + ['created_at' => now()]);
+
+        return $id;
     }
 
-    public function edit(User $actor, int $company, string $table, int $key, array $values, string $reason): void
+    public function edit(User $actor, string $company, string $table, string $key, array $values, string $reason): void
     {
         $history = new History;
         $before = $history->record($company, $table, $key);
@@ -62,12 +66,12 @@ class Directory
         $history->log($actor, $company, $table, $before, $history->record($company, $table, $key), 'edited', $reason);
     }
 
-    public function audit(int $company, User $user, string $event, array $details): void
+    public function audit(string $company, User $user, string $event, array $details): void
     {
         $this->save('audits', ['company_id' => $company, 'user_id' => $user->id, 'event' => $event, 'details' => encrypt($details)]);
     }
 
-    public function staff(int $company): Collection
+    public function staff(string $company): Collection
     {
         return DB::table('memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->leftJoin('employees as e', 'e.id', '=', 'm.employee_id')
             ->where('m.company_id', $company)->whereNull('m.deleted_at')->select('m.*', 'u.email', 'u.name', 'e.nik', 'e.organization', 'e.position', 'e.branch')->orderBy('u.name')->get();
@@ -91,7 +95,7 @@ class Directory
         return User::where('active', true)->where('microsoft_identity', $identity)->first();
     }
 
-    public function provision(User $user, object $company, ?int $employee, array $permissions, array $branches, bool $active): void
+    public function provision(User $user, object $company, ?string $employee, array $permissions, array $branches, bool $active): void
     {
         $existing = DB::table('memberships')->where('company_id', $company->id)->where('user_id', $user->id)->first();
         abort_if($existing?->deleted_at !== null, 409, 'Restore this user from the activity log first.');

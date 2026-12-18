@@ -20,7 +20,7 @@ class Reports
             ->select('d.*', DB::raw('COALESCE(d.ticket_reason,t.reason) as reason'))->orderBy('d.departure')->get();
     }
 
-    public function budgets(int $company, int $year): Collection
+    public function budgets(string $company, int $year): Collection
     {
         return DB::table('budgets')->where('company_id', $company)->where('period', 'like', $year.'-%')->latest('id')->get();
     }
