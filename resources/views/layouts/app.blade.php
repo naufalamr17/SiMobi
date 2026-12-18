@@ -22,7 +22,7 @@
                     @endif
                 @endforeach
 
-                <details class="nav-dropdown-menu">
+                <details class="nav-dropdown-menu" name="main-navigation-dropdown">
                     <summary>Modules</summary>
                     <div class="nav-dropdown">
                         @foreach(['STPD'=>'Surat Tugas','FPD'=>'FPD','Hotel'=>'Hotel','Flight'=>'Ticket Request','Rail'=>'Train Request'] as $type=>$label)
@@ -37,7 +37,7 @@
                     </div>
                 </details>
                 @if($companies->isNotEmpty())
-                    <details class="nav-dropdown-menu">
+                    <details class="nav-dropdown-menu" name="main-navigation-dropdown">
                         <summary>Workspace</summary>
                         <div class="nav-dropdown">
                             @foreach($companies as $scope)

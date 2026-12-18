@@ -1,7 +1,7 @@
 <x-app-layout>
     <div class="kicker">{{ $combined?'Combined companies':$company->legal_name }}</div>
     <h1>Reports &amp; RAB</h1>
-    <form class="card row">
+    <form class="card row report-filters">
         <label>Reporting month<input type="month" required name="period" value="{{ $period }}"></label>
         @if($canCombine)
             <label>Scope<select name="combined">
@@ -34,14 +34,14 @@
             $plans=$section['plans'];
             $shares=collect($section['shares']);
         @endphp
-        <div class="row justify-between mt-8">
+        <div class="row justify-between mt-8 report-company-heading">
             <h2>{{ $scope->legal_name }}</h2>
             <span class="tag">{{ in_array('*',$scope->branches)?'All branches':implode(', ',$scope->branches) }} · {{ $section['today'] }}</span>
         </div>
-        <div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-4 report-metric-grid">
             @foreach($section['windows'] as $label=>$values)
                 @php($rows=collect($values))
-                <div class="card">
+                <div class="card report-metric-card">
                     <div class="kicker">{{ $label }} · Actual IDR</div>
                     <h2>{{ number_format($rows->sum('actual')) }}</h2>
                     <p>Budget {{ in_array('*',$scope->branches)?number_format($rows->sum('budget')):'Company scope only' }}</p>
@@ -50,7 +50,7 @@
                 </div>
             @endforeach
         </div>
-        <div class="grid xl:grid-cols-2 gap-4">
+        <div class="grid xl:grid-cols-2 gap-4 report-detail-grid">
             <section class="card">
                 <h2>Staff and roster · {{ $period }}</h2>
                 <div class="row my-3">@forelse($section['staff'] as $row)<span class="tag">{{ $row->branch }} · {{ $row->total }}</span>@empty<p>No employees in scope.</p>@endforelse</div>
@@ -80,7 +80,7 @@
             <p>Volume follows scheduled departures. Spending follows actual travel dates where recorded. All amounts in IDR.</p>
             @foreach($section['months'] as $month=>$categories)
                 @php($volume=collect($categories))
-                <details class="mt-3 border-t border-slate-200 dark:border-slate-700 pt-3" @if($month===$period) open @endif>
+                <details class="mt-3 border-t border-slate-200 dark:border-slate-700 pt-3 report-month" @if($month===$period) open @endif>
                     <summary>{{ $month }} · {{ $volume->sum('flight') }} flights · {{ $volume->sum('rail') }} rail · IDR {{ number_format($volume->sum('actual')) }}</summary>
                     @if($categories)
                     <div class="overflow-x-auto">

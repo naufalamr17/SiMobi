@@ -147,6 +147,7 @@
     th {
         padding: 9px 10px;
         border-bottom: 1px solid var(--line);
+        vertical-align: middle;
     }
 
     td small {
@@ -417,6 +418,7 @@
         min-width: 0;
         min-height: 42px;
         align-items: center;
+        align-self: center;
         gap: 0;
         margin-left: auto;
     }
@@ -449,6 +451,18 @@
 
     .nav-dropdown-menu {
         position: relative;
+        display: flex;
+        height: 42px;
+        align-items: center;
+    }
+
+    .nav-dropdown-menu[open] {
+        z-index: 60;
+    }
+
+    .nav-dropdown-menu:last-child .nav-dropdown {
+        right: 0;
+        left: auto;
     }
 
     .nav-dropdown-menu > summary {
@@ -484,7 +498,9 @@
     }
 
     .nav-dropdown a {
-        display: block;
+        display: flex;
+        min-height: 34px;
+        align-items: center;
         padding: 9px 10px;
         border-radius: 8px;
         color: var(--ink);
@@ -877,6 +893,68 @@
         font-weight: 700;
     }
 
+    .report-filters {
+        display: grid;
+        grid-template-columns: minmax(180px, 220px) minmax(150px, 220px) auto auto;
+        align-items: end;
+        justify-content: start;
+        gap: 12px;
+    }
+
+    .report-filters label,
+    .report-filters > .btn,
+    .report-filters > .secondary {
+        align-self: end;
+        margin: 0;
+    }
+
+    .report-filters > .btn,
+    .report-filters > .secondary {
+        white-space: nowrap;
+    }
+
+    .report-metric-grid,
+    .report-detail-grid {
+        align-items: stretch;
+    }
+
+    .report-metric-card {
+        display: flex;
+        min-height: 126px;
+        flex-direction: column;
+        gap: 5px;
+        margin: 0;
+    }
+
+    .report-metric-card .kicker {
+        min-height: 24px;
+    }
+
+    .report-metric-card h2 {
+        margin-bottom: 2px;
+        font-size: 20px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .report-metric-card small {
+        margin-top: auto;
+    }
+
+    .report-detail-grid > .card {
+        height: 100%;
+        margin: 0;
+    }
+
+    .report-company-heading {
+        align-items: center;
+    }
+
+    .report-month > summary {
+        display: flex;
+        min-height: 34px;
+        align-items: center;
+    }
+
     .guest-shell {
         display: flex;
         min-height: 100vh;
@@ -988,6 +1066,10 @@
             padding-left: 0;
             border-top: 1px solid var(--line);
         }
+
+        .report-filters {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
     }
 
     @media (max-width: 760px) {
@@ -1030,6 +1112,11 @@
 
         .app-nav.is-open {
             display: flex;
+        }
+
+        .nav-dropdown-menu {
+            display: block;
+            height: auto;
         }
 
         .app-nav > a,
@@ -1098,6 +1185,15 @@
             width: 100%;
             justify-self: stretch;
             padding: 18px;
+        }
+
+        .report-filters {
+            grid-template-columns: 1fr;
+        }
+
+        .report-filters > .btn,
+        .report-filters > .secondary {
+            width: 100%;
         }
     }
 
