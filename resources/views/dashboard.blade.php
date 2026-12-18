@@ -1,9 +1,12 @@
 <x-app-layout>
+    @if($overview)
+        @include('travel-analytics',$overview)
+    @endif
     <div class="dashboard-view">
         <header class="dashboard-heading">
             <div>
                 <div class="dashboard-kicker">Travel desk</div>
-                <h1>Dashboard</h1>
+                <h1>{{ $overview?'My work':'Dashboard' }}</h1>
             </div>
             <div class="dashboard-toolbar">
                 <span class="dashboard-date">{{ now('Asia/Jakarta')->format('D, d M Y') }}</span>
