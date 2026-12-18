@@ -19,7 +19,7 @@ class Notices
 
     public function companies(): Collection
     {
-        return DB::table('companies')->where('status', 'active')->get();
+        return DB::table('companies')->whereNull('deleted_at')->where('status', 'active')->get();
     }
 
     public function flights(object $company): Collection
@@ -34,6 +34,7 @@ class Notices
     public function pending(): Collection
     {
         return DB::table('travel_notices as n')->join('companies as c', 'c.id', '=', 'n.company_id')
+            ->whereNull('c.deleted_at')
             ->whereNull('n.closed_at')->where('n.available_at', '<=', now())->orderBy('n.id')->limit(100)->get(['n.*', 'c.code']);
     }
 

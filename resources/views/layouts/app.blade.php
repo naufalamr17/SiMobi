@@ -32,7 +32,7 @@
                         @if($companies->contains(fn($company)=>in_array('docs',$company->permissions)))
                             <a href="{{ route('api.documentation') }}">API documentation</a>
                         @endif
-                        @if(auth()->user()->can_create_company || $companies->contains(fn($company)=>in_array('admin',$company->permissions)))
+                        @if(auth()->user()->can_create_company || $hasDeletedCompanies || $companies->contains(fn($company)=>in_array('admin',$company->permissions)))
                             <a href="{{ route('companies.index') }}">Manage Companies</a>
                         @endif
                     </div>

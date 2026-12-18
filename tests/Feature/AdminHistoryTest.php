@@ -3,6 +3,45 @@
 use App\Policies\CompanyPolicy;
 use Illuminate\Support\Facades\DB;
 
+it('lets company administrators delete and restore a company while retaining its records', function (): void {
+    $admin = staffMember(1, CompanyPolicy::PERMISSIONS);
+    $staff = staffMember(1, ['submit']);
+    staffMember(2, ['submit'], $staff);
+    $company = fixtureKey('companies');
+    $url = "/companies/$company";
+    $delete = "$url/records/companies/$company";
+    $reason = ['reason' => 'Company no longer used'];
+    $this->actingAs($staff)->delete($delete, $reason)->assertForbidden();
+    $this->actingAs($admin)->delete($delete, $reason)->assertForbidden();
+    DB::table('memberships')->where('user_id', $admin->id)->update(['branches' => '["*"]']);
+    $this->get('/companies')->assertSee($delete);
+    $this->delete($delete)->assertSessionHasErrors('reason');
+    $this->delete($delete, $reason)->assertRedirect("$url/history?deleted=1");
+    expect(DB::table('companies')->where('id', $company)->value('deleted_at'))->not->toBeNull();
+    $this->get('/companies')->assertDontSee('Makmur');
+    $this->get('/companies?status=deleted')->assertSee('Restore company')->assertSee('Makmur');
+    $this->get("$url/history?deleted=1")->assertSee('Companies Deleted')->assertSee('Restore');
+    $this->get("$url/staff")->assertForbidden();
+    $this->actingAs($staff)->get("$url/history")->assertForbidden();
+    $audit = DB::table('audits')->where('event', 'companies.deleted')->value('id');
+    $this->post("$url/history/$audit/undo", $reason)->assertForbidden();
+    $this->actingAs($admin)->post("$url/history/$audit/undo", $reason)->assertRedirect();
+    $this->assertDatabaseHas('companies', ['id' => $company, 'deleted_at' => null]);
+    $this->assertDatabaseHas('memberships', ['company_id' => $company, 'user_id' => $staff->id, 'active' => true]);
+    $this->get('/companies')->assertSee('Makmur');
+    $this->get('/companies?status=deleted')->assertDontSee('Makmur');
+});
+
+it('blocks deletion while a company has open travel work', function (): void {
+    $admin = staffMember(1, CompanyPolicy::PERMISSIONS);
+    DB::table('memberships')->where('user_id', $admin->id)->update(['branches' => '["*"]']);
+    assignedTicket(staffMember(1, ['submit']), $admin);
+    $company = fixtureKey('companies');
+    $this->actingAs($admin)->delete("/companies/$company/records/companies/$company", ['reason' => 'Close'])
+        ->assertSessionHasErrors('record');
+    $this->assertDatabaseHas('companies', ['id' => $company, 'deleted_at' => null]);
+});
+
 it('limits activity, deletion and recovery to company administrators and preserves other memberships', function (): void {
     $admin = staffMember(1, CompanyPolicy::PERMISSIONS);
     $user = staffMember(1, ['submit']);

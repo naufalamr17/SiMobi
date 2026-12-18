@@ -22,7 +22,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         \Illuminate\Support\Facades\View::composer('layouts.app', function (View $view): void {
-            $view->with('companies', app(Directory::class)->memberships(auth()->user()));
+            $memberships = app(Directory::class)->memberships(auth()->user(), true);
+            $view->with('companies', $memberships->whereNull('deleted_at'));
+            $view->with('hasDeletedCompanies', $memberships->contains(fn (object $company) => $company->deleted_at && in_array('admin', $company->permissions, true) && in_array('*', $company->branches, true)));
         });
     }
 }

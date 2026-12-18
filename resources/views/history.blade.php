@@ -1,6 +1,9 @@
 <x-app-layout>
     <div class="kicker">{{ $company->legal_name }} · Administration</div>
     <h1>Activity log</h1>
+    @if($company->deleted_at)
+        <a href="{{ route('companies.index',['status'=>'deleted']) }}">Back to deleted companies</a>
+    @endif
     <form class="card row">
         <label class="grow">Find activity<input name="q" placeholder="Name or event" value="{{ request('q') }}"></label>
         <label>Show<select name="deleted"><option value="0">All activity</option><option value="1" @selected(request('deleted'))>Deleted records</option></select></label>
@@ -16,7 +19,7 @@
                     <td>{{ $entry->record_id }}</td><td>{{ implode(', ',$entry->fields) }}<small>{{ $entry->reason }}</small></td>
                     <td>
                         @if($entry->undone) Reverted
-                        @elseif($entry->subject && !$entry->reverses)
+                        @elseif($entry->subject && !$entry->reverses && (!$company->deleted_at || $entry->event==='companies.deleted'))
                             <details>
                                 <summary>{{ str_ends_with($entry->event,'.deleted')?'Restore':'Revert change' }}</summary>
                                 <form method="post" action="{{ route('history.undo',[$company->id,$entry->id]) }}">@csrf
