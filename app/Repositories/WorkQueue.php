@@ -26,8 +26,9 @@ class WorkQueue
     public function visible(User $user, Collection $companies, bool $tasks = true): Builder
     {
         return DB::table('documents as d')->join('trips as t', 'd.trip_id', '=', 't.id')
+            ->join('users as creator', 'creator.id', '=', 't.user_id')
             ->leftJoin('users as reviewer', 'reviewer.id', '=', 'd.assignee')
-            ->select('d.*', 'reviewer.name as reviewer_name', 't.company_id', 't.user_id', DB::raw('COALESCE(d.ticket_reason,t.reason) as reason'), 't.numbers', 't.destination', 't.payload', 't.travel_rule_id')
+            ->select('d.*', 'creator.name as creator_name', 'reviewer.name as reviewer_name', 't.company_id', 't.user_id', DB::raw('COALESCE(d.ticket_reason,t.reason) as reason'), 't.numbers', 't.destination', 't.payload', 't.travel_rule_id')
             ->where(function (Builder $scope) use ($companies, $tasks, $user): void {
                 $scope->whereRaw('1=0');
                 foreach ($companies as $company) {
@@ -88,6 +89,13 @@ class WorkQueue
         }
 
         return $query->orderBy('d.departure')->orderBy('d.id');
+    }
+
+    public function reviewers(int $company, array $ids): Collection
+    {
+        return DB::table('memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')
+            ->leftJoin('employees as e', 'e.id', '=', 'm.employee_id')->where('m.company_id', $company)
+            ->whereIn('m.user_id', $ids)->get(['m.user_id', 'u.name', 'e.position'])->keyBy('user_id');
     }
 
     public function history(int $id): Collection

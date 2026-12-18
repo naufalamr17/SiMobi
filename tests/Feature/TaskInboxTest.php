@@ -1,6 +1,19 @@
 <?php
 
+it('shows the ordered reviewers and moves the open step after approval', function (): void {
+    $owner = staffMember(1, ['submit']);
+    $first = staffMember(1, ['approve']);
+    $last = staffMember(1, ['approve']);
+    $ticket = assignedTicket($owner, $first);
+    DB::table('documents')->where('id', $ticket)->update(['route' => json_encode([$first->id, $last->id])]);
+    $url = "/tasks/$ticket";
+    $this->actingAs($owner)->get($url)->assertOk()->assertSeeInOrder(['Approval path', 'Awaiting review', $first->name, 'Next', $last->name]);
+    $this->actingAs($first)->post($url, ['decision' => 'approve', 'revision' => 1])->assertRedirect();
+    $this->actingAs($last)->get($url)->assertOk()->assertSeeInOrder(['Approval path', 'Approved', $first->name, 'Awaiting review', $last->name]);
+});
+
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 test('assigned users decide once and issue rail with an explicit zero actual', function (): void {
