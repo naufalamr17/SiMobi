@@ -44,6 +44,7 @@
                 </div>
                 <button class="btn">Save</button>
             </form>
+            @if($staff && $row) @include('delete-record',['subject'=>'employees','record'=>$row]) @endif
         </details>
     @empty
         <p>No matching records.</p>

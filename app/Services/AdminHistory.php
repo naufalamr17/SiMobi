@@ -1,0 +1,144 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\User;
+use App\Policies\CompanyPolicy;
+use App\Repositories\Directory;
+use App\Repositories\History;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+
+class AdminHistory
+{
+    public const REMOVABLE = ['memberships', 'employees', 'trips', 'roster_plans'];
+
+    public function __construct(private Directory $directory, private CompanyPolicy $policy, private History $history) {}
+
+    public function administrator(User $actor, int $id): object
+    {
+        $company = $this->policy->require($actor, $id, 'admin');
+        abort_unless(in_array('*', $company->branches, true), 403);
+
+        return $company;
+    }
+
+    public function activity(User $actor, Request $request): void
+    {
+        $route = $request->route();
+        $name = $route->getName() ?? $route->getActionMethod();
+        $id = $route->parameter('company') ?? $request->input('company');
+        $parameters = ['document', 'trip', 'change'];
+        foreach ($parameters as $parameter) {
+            $key = $route->parameter($parameter);
+            if ($key) {
+                $id = $this->history->context($parameter, (int) $key);
+                break;
+            }
+        }
+        if ($route->hasParameter('id')) {
+            $parameter = match ($name) {
+                'tripStatus' => 'trip', 'ticketDecision' => 'document', 'reviewChange' => 'change', default => null,
+            };
+            if ($parameter) {
+                $id = $this->history->context($parameter, (int) $route->parameter('id'));
+            }
+        }
+        $companies = $this->directory->memberships($actor);
+        if ($id && is_scalar($id)) {
+            $companies = $companies->only((int) $id);
+        }
+        foreach ($companies as $company) {
+            $this->directory->audit($company->id, $actor, 'activity.'.$name, ['method' => $request->method()]);
+        }
+    }
+
+    public function listing(User $actor, int $id, string $search, bool $deleted): array
+    {
+        $company = $this->administrator($actor, $id);
+        $entries = $this->history->entries($id, $search, $deleted);
+        foreach ($entries as $entry) {
+            $data = decrypt($entry->details);
+            $entry->reason = is_string($data['reason'] ?? null) ? $data['reason'] : null;
+            $entry->fields = [];
+            if ($entry->subject) {
+                foreach ($data['before'] as $key => $value) {
+                    if ($value !== $data['after']->$key && ! in_array($key, ['updated_at', 'revision'], true)) {
+                        $entry->fields[] = $key;
+                    }
+                }
+            }
+            unset($entry->details);
+        }
+
+        return compact('entries', 'company');
+    }
+
+    private function guard(object $scope, User $actor, string $table, object $row, ?object $restore = null): void
+    {
+        if ($table === 'memberships') {
+            abort_if($row->user_id === $actor->id, 403);
+            $grants = json_decode($row->permissions, true);
+            $previous = $restore ? json_decode($restore->permissions, true) : [];
+            abort_if(array_diff(array_intersect(['activate', 'override', 'combined', 'admin'], [...$grants, ...$previous]), $scope->permissions), 403);
+            if ((! $restore || ! $restore->active || ! in_array('approve', $previous, true) || $row->branches !== $restore->branches) && $this->history->hasWork($scope->id, $row->user_id)) {
+                throw ValidationException::withMessages(['record' => 'Reassign pending approvals before changing this membership.']);
+            }
+        }
+        if ($table === 'employees') {
+            abort_if($row->id === $scope->employee_id, 403);
+            if (! $restore || ! $restore->active) {
+                $linked = $this->directory->staff($scope->id)->where('active', true)->firstWhere('employee_id', $row->id);
+                if ($linked) {
+                    throw ValidationException::withMessages(['record' => 'Disable the linked user first.']);
+                }
+            }
+        }
+        abort_if($table === 'trips' && $row->status !== 'draft', 409);
+        abort_if($table === 'roster_plans' && $row->document_id !== null, 409);
+    }
+
+    public function remove(User $actor, int $id, string $table, int $key, string $reason): void
+    {
+        abort_unless(in_array($table, self::REMOVABLE, true), 404);
+        $this->directory->transaction(function () use ($actor, $id, $table, $key, $reason): void {
+            $this->directory->company($id);
+            $scope = $this->administrator($actor, $id);
+            $before = $this->history->record($id, $table, $key);
+            abort_if($before->deleted_at, 409);
+            $this->guard($scope, $actor, $table, $before);
+            $values = ['deleted_at' => now()];
+            if (isset($before->active)) {
+                $values['active'] = false;
+            }
+            if (isset($before->revision)) {
+                $values['revision'] = $before->revision + 1;
+            }
+            $this->directory->save($table, $values, $key);
+            $this->history->log($actor, $id, $table, $before, $this->history->record($id, $table, $key), 'deleted', $reason);
+        });
+    }
+
+    public function undo(User $actor, int $id, int $audit, string $reason): void
+    {
+        $this->directory->transaction(function () use ($actor, $id, $audit, $reason): void {
+            $this->directory->company($id);
+            $scope = $this->administrator($actor, $id);
+            $entry = $this->history->entry($id, $audit);
+            $table = $entry->subject;
+            abort_unless(in_array($table, [...self::REMOVABLE, 'companies'], true) && ! $entry->reverses, 409);
+            $data = decrypt($entry->details);
+            $current = $this->history->record($id, $table, $entry->record_id);
+            abort_unless((array) $current === (array) $data['after'], 409, 'This record changed again. Review the latest version.');
+            $restore = $data['before'];
+            $this->guard($scope, $actor, $table, $current, $restore);
+            $values = (array) $restore;
+            unset($values['id'],$values['created_at'],$values['updated_at'],$values['company_id'],$values['user_id']);
+            if (isset($current->revision)) {
+                $values['revision'] = $current->revision + 1;
+            }
+            $this->directory->save($table, $values, $current->id);
+            $this->history->log($actor, $id, $table, $current, $this->history->record($id, $table, $current->id), 'reverted', $reason, $audit);
+        });
+    }
+}

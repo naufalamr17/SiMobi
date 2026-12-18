@@ -7,9 +7,9 @@ use Illuminate\Support\Facades\DB;
 
 class Roster
 {
-    public function plans(object $company, string $period): Builder
+    public function plans(object $company, string $period, bool $withDeleted = false): Builder
     {
-        return DB::table('roster_plans')->where('company_id', $company->id)->where('period', $period)
+        return DB::table('roster_plans')->when(! $withDeleted, fn ($query) => $query->whereNull('deleted_at'))->where('company_id', $company->id)->where('period', $period)
             ->when(! in_array('*', $company->branches, true), fn ($q) => $q->whereIn('branch', $company->branches));
     }
 

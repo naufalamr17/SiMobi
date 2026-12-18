@@ -75,7 +75,7 @@
                         <td>{{ $member->email }}</td><td>{{ $member->branch }}</td>
                         <td>{{ App\Policies\CompanyPolicy::role(json_decode($member->permissions,true)) }}</td>
                         <td><span class="tag">{{ $member->active?'Active':'Disabled' }}</span></td>
-                        <td>@if($member->user_id===auth()->id()) You @else <a href="{{ route('staff.index',[$company->id,'edit'=>$member->id]) }}">Edit</a> @endif</td>
+                        <td>@if($member->user_id===auth()->id()) You @else <a href="{{ route('staff.index',[$company->id,'edit'=>$member->id]) }}">Edit</a> @include('delete-record',['subject'=>'memberships','record'=>$member]) @endif</td>
                     </tr>
                 @empty
                     <tr><td colspan="7">No users yet.</td></tr>
