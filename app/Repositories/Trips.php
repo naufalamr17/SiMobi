@@ -13,7 +13,7 @@ class Trips
 
     public function mine(User $user, Collection $companies): LengthAwarePaginator
     {
-        return DB::table('trips')->where('user_id', $user->id)->where(function ($visible) use ($companies): void {
+        return DB::table('trips')->whereNull('deleted_at')->where('user_id', $user->id)->where(function ($visible) use ($companies): void {
             $visible->whereRaw('1=0');
             foreach ($companies as $company) {
                 $visible->orWhere(function ($scope) use ($company): void {
@@ -28,7 +28,7 @@ class Trips
 
     public function get(int $id, bool $lock = false): object
     {
-        $trip = DB::table('trips')->where('id', $id)->when($lock, fn ($query) => $query->lockForUpdate())->firstOrFail();
+        $trip = DB::table('trips')->whereNull('deleted_at')->where('id', $id)->when($lock, fn ($query) => $query->lockForUpdate())->firstOrFail();
         $trip->payload = json_decode($trip->payload, true);
         $trip->numbers = json_decode($trip->numbers ?? '{}', true);
 

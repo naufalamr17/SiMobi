@@ -155,7 +155,7 @@ class RosterService
             $this->directory->company($id);
             $company = $this->policy->require($user, $id, 'maintain');
             $period = $data['period'];
-            $plans = $this->roster->plans($company, $period);
+            $plans = $this->roster->plans($company, $period, isset($data['batch']));
             if (isset($data['batch'])) {
                 $rows = Cache::get("roster:$user->id:$id:$period:".$data['batch']);
                 abort_unless(is_array($rows), 409);

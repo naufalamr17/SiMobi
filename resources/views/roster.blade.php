@@ -28,6 +28,7 @@
             <span class="tag">{{ $plan->document_id?'Matched':($plan->candidates->count()>1?'Ambiguous':($plan->candidates->count()?'Review match':'Plan only')) }}</span>
             <h2>{{ $plan->nik }} · {{ $plan->name }}</h2>
             <p>{{ $plan->start_date }} – {{ $plan->end_date }} · Plan IDR {{ number_format($plan->total) }}</p>
+            @unless($plan->document_id) @include('delete-record',['subject'=>'roster_plans','record'=>$plan]) @endunless
             @foreach($plan->candidates as $actual)
                 <form class="row" method="post" action="{{ route('roster.match',$company->id) }}">
                     @csrf<input type="hidden" name="period" value="{{ $period }}">

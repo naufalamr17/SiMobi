@@ -67,7 +67,7 @@ class TripService
             $this->active($user, $trip->company_id);
             abort_if($trip->status !== 'draft' || $trip->revision !== (int) $data['revision'], 409);
             $revision = $trip->revision + 1;
-            $this->directory->save('trips', ['payload' => json_encode($data['payload'], JSON_THROW_ON_ERROR), 'revision' => $revision], $id);
+            $this->directory->edit($user, $trip->company_id, 'trips', $id, ['payload' => json_encode($data['payload'], JSON_THROW_ON_ERROR), 'revision' => $revision], 'Draft saved');
 
             return compact('revision');
         });

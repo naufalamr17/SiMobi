@@ -33,7 +33,7 @@ class Directory
 
     public function employees(object $company): Builder
     {
-        return DB::table('employees')->where('company_id', $company->id)
+        return DB::table('employees')->whereNull('deleted_at')->where('company_id', $company->id)
             ->when(! in_array('*', $company->branches, true), fn (Builder $query) => $query->whereIn('branch', $company->branches));
     }
 
@@ -54,6 +54,14 @@ class Directory
         return DB::table($table)->insertGetId($data + ['created_at' => now()]);
     }
 
+    public function edit(User $actor, int $company, string $table, int $key, array $values, string $reason): void
+    {
+        $history = new History;
+        $before = $history->record($company, $table, $key);
+        $this->save($table, $values, $key);
+        $history->log($actor, $company, $table, $before, $history->record($company, $table, $key), 'edited', $reason);
+    }
+
     public function audit(int $company, User $user, string $event, array $details): void
     {
         $this->save('audits', ['company_id' => $company, 'user_id' => $user->id, 'event' => $event, 'details' => encrypt($details)]);
@@ -62,7 +70,7 @@ class Directory
     public function staff(int $company): Collection
     {
         return DB::table('memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->leftJoin('employees as e', 'e.id', '=', 'm.employee_id')
-            ->where('m.company_id', $company)->select('m.*', 'u.email', 'u.name', 'e.nik', 'e.organization', 'e.position', 'e.branch')->orderBy('u.name')->get();
+            ->where('m.company_id', $company)->whereNull('m.deleted_at')->select('m.*', 'u.email', 'u.name', 'e.nik', 'e.organization', 'e.position', 'e.branch')->orderBy('u.name')->get();
     }
 
     public function staffAccount(string $email, object $employee, ?string $password = null): User
@@ -86,6 +94,7 @@ class Directory
     public function provision(User $user, object $company, ?int $employee, array $permissions, array $branches, bool $active): void
     {
         $existing = DB::table('memberships')->where('company_id', $company->id)->where('user_id', $user->id)->first();
+        abort_if($existing?->deleted_at !== null, 409, 'Restore this user from the activity log first.');
         $this->save('memberships', [
             'company_id' => $company->id, 'user_id' => $user->id, 'employee_id' => $employee, 'active' => $active,
             'permissions' => json_encode($permissions), 'branches' => json_encode($branches),

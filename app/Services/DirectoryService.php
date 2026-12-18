@@ -6,6 +6,7 @@ use App\Http\Requests\DirectoryRequest;
 use App\Models\User;
 use App\Policies\CompanyPolicy;
 use App\Repositories\Directory;
+use App\Repositories\History;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
@@ -33,7 +34,12 @@ class DirectoryService
             if (! $before) {
                 $data['code'] = strtoupper($data['code']);
             }
-            $company = $this->directory->save('companies', $data, $id);
+            if ($id) {
+                $this->directory->edit($user, $id, 'companies', $id, $data, 'Company details');
+
+                return;
+            }
+            $company = $this->directory->save('companies', $data);
             if (! $before) {
                 $this->directory->provision($user, $this->directory->company($company), null, ['admin'], ['*'], true);
             }
@@ -101,7 +107,19 @@ class DirectoryService
             $protected = ['activate', 'override', 'combined', 'admin'];
             $before = $existing ? json_decode($existing->permissions, true) : [];
             abort_if(array_diff(array_intersect($protected, array_merge($permissions, $before)), $company->permissions), 403);
+            if ($existing) {
+                $history = new History;
+                $original = $history->record($id, 'memberships', $existing->id);
+                if ($history->hasWork($id, $account->id) && (! $data['active'] || ! in_array('approve', $permissions, true) || array_diff(json_decode($original->branches, true), $branches))) {
+                    throw ValidationException::withMessages(['role' => 'Reassign pending approvals first.']);
+                }
+            }
             $this->directory->provision($account, $company, $employee->id, $permissions, $branches, (bool) $data['active']);
+            if ($existing) {
+                $history->log($actor, $id, 'memberships', $original, $history->record($id, 'memberships', $existing->id), 'edited', $data['reason']);
+
+                return;
+            }
             $this->directory->audit($id, $actor, 'staff.access', ['user_id' => $account->id, 'reason' => $data['reason'], 'role' => $role, 'permissions' => $permissions, 'active' => $data['active']]);
         });
     }
@@ -182,7 +200,12 @@ class DirectoryService
             $data['phone'] = self::phone($data['phone']);
             $data['revision'] = ($before?->revision ?? 0) + 1;
             $data['company_id'] = $id;
-            $key = $this->directory->save('employees', $data, $employee);
+            if ($employee) {
+                $this->directory->edit($user, $id, 'employees', $employee, $data, 'Employee details');
+
+                return;
+            }
+            $key = $this->directory->save('employees', $data);
             $this->directory->audit($id, $user, 'employee.saved', compact('key', 'before', 'data'));
         });
     }

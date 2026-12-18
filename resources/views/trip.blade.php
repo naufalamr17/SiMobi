@@ -20,6 +20,7 @@
         @endif
     @else
         <h1>Travel submission</h1>
+        @include('delete-record',['subject'=>'trips','record'=>$trip])
         <form x-data="trip(@js($trip->payload),{{ $trip->revision }},@js(route('trips.show',$trip->id)),@js($employees))" @submit.prevent="submit" x-ref="form" tabindex="-1">
             <fieldset :disabled="busy" x-cloak>
                 <div class="card">

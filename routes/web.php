@@ -4,6 +4,7 @@ use App\Http\Controllers\ChangeController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DirectoryController;
 use App\Http\Controllers\DocumentController;
+use App\Http\Controllers\HistoryController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RosterController;
@@ -14,6 +15,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => to_route(auth()->check() ? 'dashboard' : 'login'));
 Route::middleware('auth')->group(function (): void {
+    Route::get('/companies/{company}/history', [HistoryController::class, 'index'])->name('history.index');
+    Route::delete('/companies/{company}/records/{subject}/{record}', [HistoryController::class, 'destroy'])->whereNumber('record')->name('history.destroy');
+    Route::post('/companies/{company}/history/{audit}/undo', [HistoryController::class, 'undo'])->whereNumber('audit')->name('history.undo');
     Route::get('/documents/{document}', DocumentController::class)->whereNumber('document')->name('documents.download');
     Route::get('/companies/{company}/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/companies/{company}/reports/export', [ReportController::class, 'financialExport'])->name('reports.export');
