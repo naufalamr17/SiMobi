@@ -6,19 +6,20 @@ use App\Models\User;
 use App\Policies\CompanyPolicy;
 use App\Repositories\Directory;
 use App\Repositories\History;
+use App\Repositories\Rules;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 class AdminHistory
 {
-    public const REMOVABLE = ['memberships', 'employees', 'trips', 'roster_plans'];
+    public const REMOVABLE = ['memberships', 'employees', 'trips', 'roster_plans', 'companies'];
 
     public function __construct(private Directory $directory, private CompanyPolicy $policy, private History $history) {}
 
-    public function administrator(User $actor, string $id): object
+    public function administrator(User $actor, string $id, bool $includeDeleted = false): object
     {
-        $company = $this->policy->require($actor, $id, 'admin');
-        abort_unless(in_array('*', $company->branches, true), 403);
+        $company = $this->directory->memberships($actor, $includeDeleted)->get($id);
+        abort_unless($company && $this->policy->allows($company, 'admin') && in_array('*', $company->branches, true), 403);
 
         return $company;
     }
@@ -55,7 +56,7 @@ class AdminHistory
 
     public function listing(User $actor, string $id, string $search, bool $deleted): array
     {
-        $company = $this->administrator($actor, $id);
+        $company = $this->administrator($actor, $id, true);
         $entries = $this->history->entries($id, $search, $deleted);
         foreach ($entries as $entry) {
             $data = decrypt($entry->details);
@@ -76,6 +77,9 @@ class AdminHistory
 
     private function guard(object $scope, User $actor, string $table, object $row, ?object $restore = null): void
     {
+        if ($table === 'companies' && ! $restore && app(Rules::class)->openWork($scope->id)) {
+            throw ValidationException::withMessages(['record' => 'Resolve open tasks before deleting this company.']);
+        }
         if ($table === 'memberships') {
             abort_if($row->user_id === $actor->id, 403);
             $grants = json_decode($row->permissions, true);
@@ -122,15 +126,19 @@ class AdminHistory
     public function undo(User $actor, string $id, string $audit, string $reason): void
     {
         $this->directory->transaction(function () use ($actor, $id, $audit, $reason): void {
-            $this->directory->company($id);
-            $scope = $this->administrator($actor, $id);
+            $this->directory->company($id, true);
+            $scope = $this->administrator($actor, $id, true);
             $entry = $this->history->entry($id, $audit);
             $table = $entry->subject;
-            abort_unless(in_array($table, [...self::REMOVABLE, 'companies'], true) && ! $entry->reverses, 409);
+            abort_unless(in_array($table, self::REMOVABLE, true) && ! $entry->reverses, 409);
+            abort_if($scope->deleted_at && ($table !== 'companies' || $entry->event !== 'companies.deleted'), 409);
             $data = decrypt($entry->details);
             $current = $this->history->record($id, $table, $entry->record_id);
             $actual = (array) $current;
             $expected = (array) $data['after'];
+            if ($table === 'companies') {
+                $expected += ['deleted_at' => null];
+            }
             foreach (['payload', 'branches', 'permissions', 'numbers', 'source'] as $field) {
                 if (isset($actual[$field], $expected[$field])) {
                     $actual[$field] = json_decode($actual[$field], true);

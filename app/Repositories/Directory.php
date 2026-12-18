@@ -16,7 +16,7 @@ class Directory
         return DB::transaction($operation, 3);
     }
 
-    public function memberships(User $user): Collection
+    public function memberships(User $user, bool $includeDeleted = false): Collection
     {
         if (! $user->active) {
             return collect();
@@ -25,6 +25,7 @@ class Directory
         return DB::table('memberships as m')->join('companies as c', 'm.company_id', '=', 'c.id')
             ->leftJoin('employees as e', 'm.employee_id', '=', 'e.id')
             ->where('m.user_id', $user->id)->where('m.active', true)
+            ->when(! $includeDeleted, fn (Builder $query) => $query->whereNull('c.deleted_at'))
             ->select('c.*', 'm.permissions', 'm.branches', 'm.employee_id', 'e.active as linked', 'e.branch as home', 'e.nik')
             ->orderBy('c.code')->get()->keyBy('id')->each(function (object $company): void {
                 $company->permissions = json_decode($company->permissions, true);
@@ -38,9 +39,11 @@ class Directory
             ->when(! in_array('*', $company->branches, true), fn (Builder $query) => $query->whereIn('branch', $company->branches));
     }
 
-    public function company(string $id): object
+    public function company(string $id, bool $includeDeleted = false): object
     {
-        return DB::table('companies')->where('id', $id)->lockForUpdate()->firstOrFail();
+        return DB::table('companies')->where('id', $id)
+            ->when(! $includeDeleted, fn (Builder $query) => $query->whereNull('deleted_at'))
+            ->lockForUpdate()->firstOrFail();
     }
 
     public function save(string $table, array $data, ?string $id = null): string

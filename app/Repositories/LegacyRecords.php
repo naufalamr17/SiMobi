@@ -12,7 +12,7 @@ class LegacyRecords
 
     public function company(string $code): object
     {
-        return DB::table('companies')->where('code', $code)->firstOrFail();
+        return DB::table('companies')->whereNull('deleted_at')->where('code', $code)->firstOrFail();
     }
 
     public function run(bool $apply, callable $import): array

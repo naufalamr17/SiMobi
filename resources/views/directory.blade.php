@@ -3,7 +3,7 @@
         $staff=isset($employees);
         $fields=$staff ? ['nik','name','branch','position','organization','grade','phone','poh','accommodation'] : ['code','name','legal_name','timezone','starts','ends'];
         $rows=$staff ? $employees->getCollection() : $records;
-        if ($staff || auth()->user()->can_create_company) {
+        if ($staff || (auth()->user()->can_create_company && request('status')!=='deleted')) {
             $rows=$rows->values()->prepend(null);
         }
     @endphp
@@ -11,7 +11,7 @@
     <form class="card fields">
         <label>Search<input name="q" value="{{ request('q') }}"></label>
         @unless($staff)
-            <label>Status<select name="status"><option value="">All</option>@foreach(['draft','active','retired'] as $status)<option @selected(request('status')===$status)>{{ $status }}</option>@endforeach</select></label>
+            <label>Status<select name="status"><option value="">All</option>@foreach(['draft','active','retired','deleted'] as $status)<option @selected(request('status')===$status)>{{ $status }}</option>@endforeach</select></label>
         @endunless
         <div class="row"><button class="btn">Search</button><a href="{{ url()->current() }}">Reset</a></div>
     </form>
@@ -22,6 +22,13 @@
         @endif
     @endif
     @forelse($rows as $row)
+        @if(!$staff && $row?->deleted_at)
+            <div class="card row justify-between">
+                <span>{{ $row->code }} · {{ $row->legal_name }} <span class="tag">Deleted</span></span>
+                <a href="{{ route('history.index',[$row->id,'deleted'=>1]) }}">Restore company</a>
+            </div>
+            @continue
+        @endif
         <details class="card" @if($errors->any() && old('_key')==($row->id??0)) open @endif>
             <summary>{{ $row ? ($staff ? "$row->nik · $row->name · $row->branch" : "$row->code · $row->legal_name") : ($staff?'+ Add employee':'+ Create company') }}
                 @if($row)<span class="tag">{{ $staff?($row->active?'Active':'Inactive'):$row->status }}</span>@endif
@@ -44,7 +51,9 @@
                 </div>
                 <button class="btn">Save</button>
             </form>
-            @if($staff && $row) @include('delete-record',['subject'=>'employees','record'=>$row]) @endif
+            @if($row)
+                @include('delete-record',['company'=>$staff?$company:$row,'subject'=>$staff?'employees':'companies','record'=>$row])
+            @endif
         </details>
     @empty
         <p>No matching records.</p>

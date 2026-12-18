@@ -19,13 +19,17 @@ class DirectoryService
 
     public function companies(User $user, string $search, string $status): Collection
     {
-        return $this->directory->memberships($user)->filter(fn (object $company) => $this->policy->allows($company, 'admin') && (! $status || $company->status === $status)
+        return $this->directory->memberships($user, $status === 'deleted')->filter(fn (object $company) => $this->policy->allows($company, 'admin')
+            && ($status === 'deleted' ? $company->deleted_at !== null && in_array('*', $company->branches, true) : (! $status || $company->status === $status))
             && str_contains(mb_strtolower("$company->code $company->name $company->legal_name"), mb_strtolower($search)));
     }
 
     public function saveCompany(User $user, ?string $id, array $data): void
     {
         $this->directory->transaction(function () use ($user, $id, $data): void {
+            if ($id) {
+                $this->directory->company($id);
+            }
             $before = $id ? $this->policy->require($user, $id, 'admin') : null;
             abort_unless($before || $user->can_create_company, 403);
             if (isset($data['logo'])) {
