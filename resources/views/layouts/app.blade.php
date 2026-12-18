@@ -8,11 +8,15 @@
 <title>SiMobi · Travel desk</title>
 @vite(['resources/css/app.css','resources/js/app.js'])
 </head>
-<body x-data="{open:false}" @keydown.escape.window="open=false">
+<body class="app-shell" x-data="{open:false}" @keydown.escape.window="open=false">
+<div class="app-workspace">
 <header class="topbar">
     <div class="topbar-inner">
         <div class="topbar-main">
-            <a class="brand" href="{{ route('dashboard') }}"><b>✈︎</b><span>SiMobi</span></a>
+            <a class="brand" href="{{ route('dashboard') }}">
+                <b aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M22 12c0-1-.8-1.8-1.8-1.8H15L8.2 2H5.5l4 8.2H5.1L2.7 7.5H1l1.5 4.5L1 16.5h1.7l2.4-2.7h4.4l-4 8.2h2.7l6.8-8.2h5.2c1 0 1.8-.8 1.8-1.8Z"/></svg></b>
+                <span>SiMobi</span>
+            </a>
             <nav id="app-navigation" class="app-nav" aria-label="Main navigation" x-cloak :class="open ? 'is-open' : ''">
                 @foreach(['dashboard'=>'Dashboard','trips.index'=>'Requests','tasks.index'=>'Tasks','changes.index'=>'Changes','records.index'=>'Travel records'] as $route=>$label)
                     @if(Route::has($route))
@@ -23,7 +27,7 @@
                     @endif
                 @endforeach
 
-                <details class="nav-dropdown-menu" name="main-navigation-dropdown">
+                <details class="nav-dropdown-menu" name="main-navigation-dropdown" @click.outside="$el.open=false" @keydown.escape="$el.open=false">
                     <summary>Modules</summary>
                     <div class="nav-dropdown">
                         @foreach(['STPD'=>'Surat Tugas','FPD'=>'FPD','Hotel'=>'Hotel','Flight'=>'Ticket Request','Rail'=>'Train Request'] as $type=>$label)
@@ -38,7 +42,7 @@
                     </div>
                 </details>
                 @if($companies->isNotEmpty())
-                    <details class="nav-dropdown-menu" name="main-navigation-dropdown">
+                    <details class="nav-dropdown-menu" name="main-navigation-dropdown" @click.outside="$el.open=false" @keydown.escape="$el.open=false">
                         <summary>Workspace</summary>
                         <div class="nav-dropdown">
                             @foreach($companies as $scope)
@@ -60,24 +64,32 @@
                 @endif
             </nav>
             <button class="menu-toggle" type="button" @click="open=!open" :aria-expanded="open" aria-controls="app-navigation">
-                Menu <span aria-hidden="true">☰</span>
+                <span class="sr-only">Menu</span>
+                <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg>
             </button>
             <div class="account-tools">
-                <a class="account-link" href="{{ route('profile.edit') }}">
-                    <span class="account-avatar" aria-hidden="true">{{ Str::upper(Str::substr(auth()->user()->name, 0, 1)) }}</span>
-                    <span class="account-name">{{ auth()->user()->name }}</span>
-                </a>
-                <form method="post" action="{{ route('logout') }}">
-                    @csrf
-                    <button class="signout-button" type="submit">Sign out</button>
-                </form>
+                {{ $action ?? '' }}
+                <details class="account-menu" name="main-navigation-dropdown" @click.outside="$el.open=false" @keydown.escape="$el.open=false">
+                    <summary class="account-avatar" aria-label="Account for {{ auth()->user()->name }}">
+                        {{ Str::upper(Str::substr(auth()->user()->name, 0, 1)) }}
+                    </summary>
+                    <div class="nav-dropdown">
+                        <strong>{{ auth()->user()->name }}</strong>
+                        <a href="{{ route('profile.edit') }}">Profile</a>
+                        <form method="post" action="{{ route('logout') }}">
+                            @csrf
+                            <button class="signout-button" type="submit">Sign out</button>
+                        </form>
+                    </div>
+                </details>
             </div>
         </div>
     </div>
 </header>
-<main class="page-container">
+<main @class(['page-container', 'dashboard-page' => request()->routeIs('dashboard')])>
     @if(session('notice'))<div role="status" class="flash-notice">{{ session('notice') }}</div>@endif
     @if($errors->any())<div class="card text-rose-600 dark:text-rose-300" role="alert">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>@endif
     {{ $slot }}
 </main>
+</div>
 </body></html>
