@@ -58,21 +58,42 @@ class DirectoryService
         return compact('members', 'employees', 'company');
     }
 
+    public function staffExport(User $actor, int $id): StreamedResponse
+    {
+        $company = $this->administrator($actor, $id);
+        $this->policy->require($actor, $id, 'export');
+        $rows = $this->directory->staff($id)->map(fn (object $member) => [
+            $company->code, $member->nik, $member->name, $member->email, $member->organization,
+            $member->position, $member->branch, CompanyPolicy::role(json_decode($member->permissions, true)),
+            $member->active ? 'Active' : 'Disabled',
+        ]);
+        $this->directory->audit($id, $actor, 'staff.export', ['count' => $rows->count()]);
+
+        return app(ReportService::class)->spreadsheet(['company', 'nik', 'name', 'email', 'department', 'position', 'branch', 'role', 'status'], $rows, "$company->code-users");
+    }
+
     public function grant(User $actor, int $id, array $data): void
     {
         $this->directory->transaction(function () use ($actor, $id, $data): void {
             $this->directory->company($id);
             $company = $this->administrator($actor, $id);
-            $permissions = $data['permissions'] ?? [];
+            $role = $data['role'] ?? 'Custom';
+            $permissions = CompanyPolicy::ROLES[$role] ?? $data['permissions'] ?? [];
             $branches = array_values(array_unique(array_filter(array_map('trim', explode(',', $data['branches'])))));
             $employee = $this->directory->employees($company)->where('nik', $data['nik'])->lockForUpdate()->first();
+            if ($role === 'Administrator') {
+                $branches = ['*'];
+            }
             if (! $employee || (! $employee->active && $data['active']) || ! $branches) {
                 throw ValidationException::withMessages(['nik' => 'Check employee NIK, active status and assigned branches.']);
             }
-            $account = $this->directory->staffAccount($data['email'], $employee);
+            $account = $this->directory->staffAccount($data['email'], $employee, $data['password'] ?? null);
             abort_if($account->is($actor) || $employee->id === $company->employee_id, 403);
             $members = $this->directory->staff($id);
             $existing = $members->firstWhere('user_id', $account->id);
+            if (isset($data['password']) && ! $account->wasRecentlyCreated) {
+                throw ValidationException::withMessages(['password' => 'Existing accounts keep their password. Leave both password fields empty.']);
+            }
             $assigned = $members->firstWhere('employee_id', $employee->id);
             if (($assigned && $assigned->user_id !== $account->id) || ($existing?->employee_id && $existing->employee_id !== $employee->id)) {
                 throw ValidationException::withMessages(['nik' => 'This identity already has a different verified link.']);
@@ -81,7 +102,7 @@ class DirectoryService
             $before = $existing ? json_decode($existing->permissions, true) : [];
             abort_if(array_diff(array_intersect($protected, array_merge($permissions, $before)), $company->permissions), 403);
             $this->directory->provision($account, $company, $employee->id, $permissions, $branches, (bool) $data['active']);
-            $this->directory->audit($id, $actor, 'staff.access', ['user_id' => $account->id, 'reason' => $data['reason'], 'permissions' => $permissions, 'active' => $data['active']]);
+            $this->directory->audit($id, $actor, 'staff.access', ['user_id' => $account->id, 'reason' => $data['reason'], 'role' => $role, 'permissions' => $permissions, 'active' => $data['active']]);
         });
     }
 
@@ -162,7 +183,7 @@ class DirectoryService
             $data['revision'] = ($before?->revision ?? 0) + 1;
             $data['company_id'] = $id;
             $key = $this->directory->save('employees', $data, $employee);
-            $this->directory->audit($id,$user,'employee.saved',compact('key','before','data'));
+            $this->directory->audit($id, $user, 'employee.saved', compact('key', 'before', 'data'));
         });
     }
 }

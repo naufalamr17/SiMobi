@@ -45,7 +45,7 @@
                                 <section class="nav-company">
                                     <div class="nav-dropdown-heading">{{ $scope->code }}</div>
                                     @if(in_array('admin',$scope->permissions) && in_array('*',$scope->branches))
-                                        <a href="{{ route('staff.index',$scope->id) }}">Staff access</a>
+                                        <a href="{{ route('staff.index',$scope->id) }}">User management</a>
                                     @endif
                                     @foreach(['employees.index'=>['maintain','Employees'],'rules.index'=>['admin','Travel rules'],'roster.index'=>['maintain','Actual Roster'],'reports.index'=>['reports','Reports & RAB']] as $route=>[$grant,$label])
                                         @if(Route::has($route) && app(App\Policies\CompanyPolicy::class)->allows($scope,$grant))

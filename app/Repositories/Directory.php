@@ -62,15 +62,15 @@ class Directory
     public function staff(int $company): Collection
     {
         return DB::table('memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->leftJoin('employees as e', 'e.id', '=', 'm.employee_id')
-            ->where('m.company_id', $company)->select('m.*', 'u.email', 'u.name', 'e.nik')->orderBy('u.name')->get();
+            ->where('m.company_id', $company)->select('m.*', 'u.email', 'u.name', 'e.nik', 'e.organization', 'e.position', 'e.branch')->orderBy('u.name')->get();
     }
 
-    public function staffAccount(string $email, object $employee): User
+    public function staffAccount(string $email, object $employee, ?string $password = null): User
     {
         $user = User::firstOrNew(['email' => strtolower($email)]);
         if (! $user->exists) {
             $user->name = $employee->name;
-            $user->password = bin2hex(random_bytes(32));
+            $user->password = $password ?? bin2hex(random_bytes(32));
             $user->email_verified_at = now();
             $user->save();
         }
