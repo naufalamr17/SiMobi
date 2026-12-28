@@ -15,11 +15,13 @@
             <label>Status<select name="status"><option value="">All</option>@foreach(['draft','active','retired','deleted'] as $status)<option @selected(request('status')===$status)>{{ $status }}</option>@endforeach</select></label>
         @endif
         <label class="grow">Search<input name="q" value="{{ request('q') }}" placeholder="{{ $staff ? 'Name, NIK or branch' : 'Company name or code' }}"></label>
-        <button class="secondary">Filter</button>
-        <a href="{{ route($index) }}">Reset</a>
-        @if($staff || (auth()->user()->can_create_company && request('status')!=='deleted'))
-            <button name="new" value="1" class="btn">{{ $staff ? '+ Add employee' : '+ Create company' }}</button>
-        @endif
+        <div class="row">
+            <button class="secondary">Filter</button>
+            <a href="{{ route($index) }}">Reset</a>
+            @if($staff || (auth()->user()->can_create_company && request('status')!=='deleted'))
+                <button name="new" value="1" class="btn">{{ $staff ? '+ Add employee' : '+ Create company' }}</button>
+            @endif
+        </div>
     </form>
     @if($staff && !$company && request('new'))
         <p class="mb-4">Select a company to add an employee.</p>

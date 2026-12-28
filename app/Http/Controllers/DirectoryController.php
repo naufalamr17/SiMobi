@@ -45,14 +45,14 @@ class DirectoryController extends Controller
     {
         $this->service->saveRoles($request->user(), $company, $request->validated());
 
-        return to_route('staff.index', ['company' => $company])->with('notice', 'Role access updated.');
+        return to_route('workspace.users.index', ['company' => $company])->with('notice', 'Role access updated.');
     }
 
     public function grant(MembershipRequest $request, string $company): RedirectResponse
     {
         $this->service->grant($request->user(), $company, $request->validated());
 
-        return to_route('staff.index', ['company' => $company])->with('notice', 'Company access updated.');
+        return to_route('workspace.users.index', ['company' => $company])->with('notice', 'Company access updated.');
     }
 
     public function batch(EmployeeBatchRequest $request, string $company): RedirectResponse

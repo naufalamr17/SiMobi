@@ -5,13 +5,15 @@
         $selected = old('role', $editing ? App\Policies\CompanyPolicy::role($editing) : 'User');
     @endphp
     <h1>User management</h1>
-    <form class="card row items-end" action="{{ route('staff.index') }}">
+    <form class="card row items-end" action="{{ route('workspace.users.index') }}">
         @include('company-filter')
         <label class="grow">Find user<input name="q" value="{{ request('q') }}" placeholder="Name, email, NIK or branch"></label>
-        <button class="secondary">Filter</button>
-        <a href="{{ route('staff.index') }}">Reset</a>
-        <button class="btn" name="new" value="1">+ Add user</button>
-        <button class="secondary" name="matrix" value="1">Role matrix</button>
+        <div class="row">
+            <button class="secondary">Filter</button>
+            <a href="{{ route('workspace.users.index') }}">Reset</a>
+            <button class="btn" name="new" value="1">+ Add user</button>
+            <button class="secondary" name="matrix" value="1">Role matrix</button>
+        </div>
     </form>
     @if(!$company && (request('new') || request('matrix')))
         <p class="mb-4">Select a company first.</p>
@@ -52,7 +54,7 @@
                     <label>Confirm password<input type="password" name="password_confirmation" autocomplete="new-password"></label>
                 </div>
             @endunless
-            <div class="row mt-4"><button class="btn">Save user</button><a href="{{ route('staff.index',['company'=>$company->id]) }}">Cancel</a></div>
+            <div class="row mt-4"><button class="btn">Save user</button><a href="{{ route('workspace.users.index',['company'=>$company->id]) }}">Cancel</a></div>
         </form>
     @endif
     @if($company && (request('matrix') || ($scopes->count()===1 && !request('new') && !$editing)))
@@ -71,7 +73,7 @@
                         <td>{{ $member->email }}</td><td>{{ $member->branch }}</td>
                         <td>{{ App\Policies\CompanyPolicy::role($member) ?? 'Legacy access' }}</td>
                         <td><span class="tag">{{ $member->active?'Active':'Disabled' }}</span></td>
-                        <td>@if($member->user_id===auth()->id()) You @else <div class="row"><a href="{{ route('staff.index',['company'=>$scope->id,'edit'=>$member->id]) }}">Edit</a> @include('delete-record',['company'=>$scope,'subject'=>'memberships','record'=>$member])</div> @endif</td>
+                        <td>@if($member->user_id===auth()->id()) You @else <div class="row"><a href="{{ route('workspace.users.index',['company'=>$scope->id,'edit'=>$member->id]) }}">Edit</a> @include('delete-record',['company'=>$scope,'subject'=>'memberships','record'=>$member])</div> @endif</td>
                     </tr>
                 @empty
                     <tr><td colspan="8">No users yet.</td></tr>

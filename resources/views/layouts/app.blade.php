@@ -58,7 +58,7 @@
                         <div class="nav-dropdown">
 
                             @if($companies->contains(fn($scope) => $policy->allows($scope,'admin') && in_array('*',$scope->branches)))
-                                <a href="{{ route('staff.index') }}">User management</a>
+                                <a href="{{ route('workspace.users.index') }}">User management</a>
                             @endif
                             @if($companies->contains(fn($scope) => $policy->allows($scope,'maintain')))
                                 <a href="{{ route('employees.index') }}">Employees</a>
