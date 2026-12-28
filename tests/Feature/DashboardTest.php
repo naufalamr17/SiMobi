@@ -1,7 +1,44 @@
 <?php
 
+use App\Models\User;
 use App\Policies\CompanyPolicy;
+use Database\Seeders\DashboardDemoSeeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+
+it('populates the six dashboard categories for both demo companies without duplicating data', function (): void {
+    Storage::fake('local');
+    $this->travelTo(now('Asia/Jakarta')->setDate(2026, 12, 28));
+    $this->seed(DashboardDemoSeeder::class);
+    $admin = User::whereEmail('admin@simobi.example.invalid')->firstOrFail();
+    $this->actingAs($admin);
+    $this->assertDatabaseCount('trips', 150);
+    $this->assertDatabaseHas('documents', ['type' => 'Flight', 'status' => 'awaiting_ticket']);
+    expect(DB::table('travel_notices')->where('user_id', $admin->id)->whereNull('read_at')->count())->toBe(2);
+    $totals = [];
+    foreach (DB::table('companies')->get() as $company) {
+        $page = $this->get("/dashboard?company=$company->id&period=2026-12")->assertOk()
+            ->assertSeeText('Flight costs by month')->assertSeeText('Hotel costs')
+            ->assertSeeText('Cuti/Onsite')->assertSeeText('Visitor')->assertSeeText($company->code === 'MLP' ? 'Lasolo' : 'Kolaka');
+        $overview = $page->viewData('overview');
+        expect($page->viewData('tasks')->total())->toBe(2)
+            ->and($page->viewData('trips')->total())->toBe(2);
+        expect($overview['months'])->toHaveCount(12)
+            ->and($overview['categories'])->toHaveCount(6)
+            ->and($overview['staff']->count())->toBeGreaterThan(1)
+            ->and($overview['plans'])->toHaveCount(4);
+        foreach ($overview['months'] as $month) {
+            foreach (['flight', 'rail', 'actual', 'quote', 'budget', 'hotel', 'hotel_actual'] as $key) {
+                expect($month[$key])->toBeGreaterThan(0);
+            }
+        }
+        $totals[] = $overview['totals']->sum('actual');
+    }
+    expect($totals[0])->not->toBe($totals[1]);
+    $count = DB::table('trips')->count();
+    $this->seed(DashboardDemoSeeder::class);
+    $this->assertDatabaseCount('trips', $count);
+});
 
 it('links the selected company and reporting month even when no costs are available', function (): void {
     $user = staffMember(1, ['reports']);
