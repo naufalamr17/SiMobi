@@ -18,6 +18,9 @@ test('publication freezes routes and uses the upper band at the threshold', func
     $input = sampleRules($first->id);
     $input['routes']['High'] = [$first->id, $last->id];
     $this->actingAs($admin)->post('/companies/'.fixtureKey('companies', 1).'/rules', $input)->assertSessionHasNoErrors();
+    $this->get('/companies/'.fixtureKey('companies', 1).'/rules')->assertOk()
+        ->assertSee('Version history')->assertSee($first->name)->assertSee($last->name)
+        ->assertDontSee('#'.$first->id)->assertDontSee('#'.fixtureKey('travel_rules'))->assertDontSee('<details class="card"', false);
     $this->post('/companies/'.fixtureKey('companies', 1).'/status')->assertSessionHasNoErrors();
     $this->post('/companies/'.fixtureKey('companies', 1).'/rules', $input)->assertSessionHasErrors('effective');
     $this->assertDatabaseHas('companies', ['id' => fixtureKey('companies', 1), 'status' => 'active']);
