@@ -18,7 +18,16 @@
                 <span>SiMobi</span>
             </a>
             <nav id="app-navigation" class="app-nav" aria-label="Main navigation" x-cloak :class="open ? 'is-open' : ''">
+                @php
+                    $policy = app(App\Policies\CompanyPolicy::class);
+                    $canSubmit = $companies->contains(fn($scope) => $policy->allows($scope,'submit'));
+                    $canWork = $companies->contains(fn($scope) => collect(['approve','issue','actual','admin'])->contains(fn($ability) => $policy->allows($scope,$ability)));
+                    $canViewRecords = $canSubmit || $canWork || $companies->contains(fn($scope) => $policy->allows($scope,'reports'));
+                @endphp
                 @foreach(['dashboard'=>'Dashboard','trips.index'=>'Requests','tasks.index'=>'Tasks','changes.index'=>'Changes','records.index'=>'Travel records'] as $route=>$label)
+                    @continue(in_array($route,['trips.index','changes.index']) && !$canSubmit)
+                    @continue($route==='tasks.index' && !$canWork)
+                    @continue($route==='records.index' && !$canViewRecords)
                     @if(Route::has($route))
                         <a href="{{ route($route) }}" @if(request()->routeIs($route) && !($route==='tasks.index' && request('status')==='pending')) aria-current="page" @endif>{{ $label }}</a>
                     @endif
@@ -30,9 +39,11 @@
                 <details class="nav-dropdown-menu" name="main-navigation-dropdown" @click.outside="$el.open=false" @keydown.escape="$el.open=false">
                     <summary>Modules</summary>
                     <div class="nav-dropdown">
+                        @if($canViewRecords)
                         @foreach(['STPD'=>'Surat Tugas','FPD'=>'FPD','Hotel'=>'Hotel','Flight'=>'Ticket Request','Rail'=>'Train Request'] as $type=>$label)
                             <a href="{{ route('records.index',['type'=>$type]) }}">{{ $label }}</a>
                         @endforeach
+                        @endif
                         @if($companies->contains(fn($company)=>in_array('docs',$company->permissions)))
                             <a href="{{ route('api.documentation') }}">API documentation</a>
                         @endif
@@ -45,7 +56,7 @@
                     <details class="nav-dropdown-menu" name="main-navigation-dropdown" @click.outside="$el.open=false" @keydown.escape="$el.open=false">
                         <summary>Workspace</summary>
                         <div class="nav-dropdown">
-                            @php($policy = app(App\Policies\CompanyPolicy::class))
+
                             @if($companies->contains(fn($scope) => $policy->allows($scope,'admin') && in_array('*',$scope->branches)))
                                 <a href="{{ route('staff.index') }}">User management</a>
                             @endif

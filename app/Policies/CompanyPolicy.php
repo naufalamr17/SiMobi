@@ -14,10 +14,38 @@ class CompanyPolicy
         'Administrator' => self::PERMISSIONS,
         'Creator' => ['submit', 'maintain', 'reports', 'export'],
         'Approver' => ['approve'],
+        'Operations' => ['issue', 'actual', 'reports', 'export'],
         'User' => ['submit'],
     ];
 
-    public static function role(array $permissions): string
+    public const EDITABLE = ['submit', 'approve', 'issue', 'actual', 'maintain', 'reports', 'export', 'docs'];
+
+    public const MENU = [
+        'Requests & changes' => 'submit',
+        'Approvals' => 'approve',
+        'Ticket booking' => 'issue',
+        'Actual costs' => 'actual',
+        'Employees & roster' => 'maintain',
+        'Reports & RAB' => 'reports',
+        'Export' => 'export',
+        'API documentation' => 'docs',
+        'Company administration' => 'admin',
+        'Company activation' => 'activate',
+        'Approval overrides' => 'override',
+        'Combined reports' => 'combined',
+    ];
+
+    public static function matrix(object $company): array
+    {
+        return ! empty($company->role_matrix) ? json_decode($company->role_matrix, true) : self::ROLES;
+    }
+
+    public static function role(object $member): ?string
+    {
+        return $member->role ?? self::roleFor(json_decode($member->permissions, true));
+    }
+
+    public static function roleFor(array $permissions): ?string
     {
         foreach (self::ROLES as $role => $grants) {
             if (! array_diff($grants, $permissions) && ! array_diff($permissions, $grants)) {
@@ -25,7 +53,7 @@ class CompanyPolicy
             }
         }
 
-        return 'Custom';
+        return null;
     }
 
     public function __construct(private Directory $directory) {}

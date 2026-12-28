@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\DirectoryRequest;
 use App\Http\Requests\EmployeeBatchRequest;
 use App\Http\Requests\MembershipRequest;
+use App\Http\Requests\RoleMatrixRequest;
 use App\Services\DirectoryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,6 +39,13 @@ class DirectoryController extends Controller
     public function staffExport(Request $request, string $company): StreamedResponse
     {
         return $this->service->staffExport($request->user(), $company);
+    }
+
+    public function roles(RoleMatrixRequest $request, string $company): RedirectResponse
+    {
+        $this->service->saveRoles($request->user(), $company, $request->validated());
+
+        return to_route('staff.index', ['company' => $company])->with('notice', 'Role access updated.');
     }
 
     public function grant(MembershipRequest $request, string $company): RedirectResponse

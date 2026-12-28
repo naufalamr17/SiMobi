@@ -146,7 +146,10 @@ class AdminHistory
             $actual = (array) $current;
             $expected = (array) $data['after'];
             if ($table === 'companies') {
-                $expected += ['deleted_at' => null];
+                $expected += ['deleted_at' => null, 'role_matrix' => null];
+            }
+            if ($table === 'memberships') {
+                $expected += ['role' => null];
             }
             foreach (['payload', 'branches', 'permissions', 'numbers', 'source'] as $field) {
                 if (isset($actual[$field], $expected[$field])) {
@@ -158,6 +161,12 @@ class AdminHistory
             ksort($expected);
             abort_unless($actual === $expected, 409, 'This record changed again. Review the latest version.');
             $restore = $data['before'];
+            if ($table === 'memberships') {
+                $restore->role ??= CompanyPolicy::role($restore);
+                if ($restore->role) {
+                    $restore->permissions = json_encode(CompanyPolicy::matrix($scope)[$restore->role]);
+                }
+            }
             $this->guard($scope, $actor, $table, $current, $restore);
             $values = (array) $restore;
             unset($values['id'],$values['created_at'],$values['updated_at'],$values['company_id'],$values['user_id']);
