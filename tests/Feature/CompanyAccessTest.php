@@ -1,6 +1,18 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Support\Facades\Hash;
+
+test('new staff without a Microsoft identity can sign in with the initial password', function (): void {
+    $email = 'staff@example.org';
+    $password = 'test-unique-password';
+
+    $this->artisan('simobi:staff', compact('email') + ['company' => 'MLP', '--name' => 'Staff', '--branch' => ['*']])
+        ->expectsQuestion('Initial password (12–72 characters)', $password)
+        ->assertSuccessful();
+
+    expect(Hash::check($password, User::whereEmail($email)->firstOrFail()->password))->toBeTrue();
+});
 
 test('disabled accounts lose login and session access', function (): void {
     $user = User::factory()->create(['active' => false]);

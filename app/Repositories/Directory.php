@@ -9,6 +9,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class Directory
 {
@@ -104,8 +105,11 @@ class Directory
     {
         $user = User::firstOrNew(['email' => strtolower($email)]);
         if (! $user->exists) {
+            if ($password === null) {
+                throw ValidationException::withMessages(['password' => 'Set an initial password for new accounts.']);
+            }
             $user->name = $employee->name;
-            $user->password = $password ?? bin2hex(random_bytes(32));
+            $user->password = $password;
             $user->email_verified_at = now();
             $user->save();
         }

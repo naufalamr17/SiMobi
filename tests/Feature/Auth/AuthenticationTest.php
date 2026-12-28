@@ -8,6 +8,8 @@ test('login screen can be rendered', function () {
     $response->assertStatus(200)
         ->assertSee('System for Integrated Mobility')
         ->assertSee('Made with ❤️ HR, GS & IT Dept')
+        ->assertSee('Remember me')
+        ->assertDontSee('Forgot password?')
         ->assertDontSee('Staff access');
 });
 

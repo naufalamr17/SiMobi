@@ -48,7 +48,7 @@
                 <label>Reason for change<input name="reason" value="{{ old('reason') }}" required></label>
             </div>
             @unless($editing)
-                <p>Leave blank to use password recovery. Existing accounts keep their password.</p>
+                <p>Set an initial password for new accounts. Leave both fields blank for existing accounts.</p>
                 <div class="fields">
                     <label>Password (12 characters minimum)<input type="password" name="password" autocomplete="new-password" minlength="12"></label>
                     <label>Confirm password<input type="password" name="password_confirmation" autocomplete="new-password"></label>
