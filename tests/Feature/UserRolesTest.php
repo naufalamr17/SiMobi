@@ -28,6 +28,8 @@ it('manages named company roles without accepting extra permissions or changing 
     expect($staff->fresh()->password)->toBe($staff->password);
     $this->post($url, ['role' => 'User', 'email' => 'worker@example.org', 'nik' => 'N1'] + $credentials + $data)->assertSessionHasErrors('nik');
     app(Directory::class)->save('employees', ['company_id' => fixtureKey('companies', 1), 'nik' => 'N1', 'name' => 'Worker', 'branch' => 'HO', 'organization' => 'Test', 'position' => 'Staff', 'grade' => 'A', 'phone' => '+6281234567890']);
+    $this->post($url, ['role' => 'User', 'email' => 'worker@example.org', 'nik' => 'N1'] + $data)->assertSessionHasErrors('password');
+    $this->assertDatabaseMissing('users', ['email' => 'worker@example.org']);
     $this->post($url, ['role' => 'User', 'email' => 'worker@example.org', 'nik' => 'N1'] + $credentials + $data)->assertSessionHasNoErrors();
     expect(Hash::check($credentials['password'], User::whereEmail('worker@example.org')->firstOrFail()->password))->toBeTrue();
 });

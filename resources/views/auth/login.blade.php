@@ -7,9 +7,8 @@
         <label>Work email<input name="email" type="email" required autofocus autocomplete="username" value="{{ old('email') }}"></label>
         <x-input-error :messages="$errors->get('email')" />
         <label>Password<input name="password" type="password" required autocomplete="current-password"></label>
-        <div class="row justify-between text-sm">
+        <div class="row text-sm">
             <label><input type="checkbox" name="remember" class="rounded mr-1"> Remember me</label>
-            <a href="{{ route('password.request') }}">Forgot password?</a>
         </div>
         <button class="btn w-full">Sign in</button>
     </form>

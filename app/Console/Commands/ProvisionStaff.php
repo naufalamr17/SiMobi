@@ -36,8 +36,14 @@ class ProvisionStaff extends Command
 
                 return self::FAILURE;
             }
+            $password = $object ? bin2hex(random_bytes(32)) : $this->secret('Initial password (12–72 characters)', false);
+            if (Validator::make(compact('password'), ['password' => 'required|string|min:12|max:72'])->fails()) {
+                $this->error('New accounts need an initial password of 12–72 characters or a linked Microsoft identity.');
+
+                return self::FAILURE;
+            }
             $user->name = $this->option('name');
-            $user->password = bin2hex(random_bytes(32));
+            $user->password = $password;
             $user->email_verified_at = now();
         }
         $employee = $this->option('nik') !== null ? DB::table('employees')->where('company_id', $company->id)->where('nik', $this->option('nik'))->firstOrFail() : null;
@@ -54,7 +60,7 @@ class ProvisionStaff extends Command
             $user->save();
             $directory->provision($user, $company, $employee?->id, $permissions, $branches, ! $revoke);
         });
-        $this->info('Access saved. New staff can use password recovery.');
+        $this->info('Access saved.');
 
         return self::SUCCESS;
     }

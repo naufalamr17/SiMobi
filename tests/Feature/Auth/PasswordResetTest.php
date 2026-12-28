@@ -1,60 +1,35 @@
 <?php
 
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\Notification;
 
-test('reset password link screen can be rendered', function () {
-    $response = $this->get('/forgot-password');
-
-    $response->assertStatus(200);
+test('the forgot password page returns 404', function (): void {
+    $this->get('/forgot-password')->assertNotFound();
 });
 
-test('reset password link can be requested', function () {
+test('password reset link requests return 404 without sending email', function (): void {
+    $user = User::factory()->create();
     Notification::fake();
 
-    $user = User::factory()->create();
+    $this->post('/forgot-password', ['email' => $user->email])->assertNotFound();
 
-    $this->post('/forgot-password', ['email' => $user->email]);
-
-    Notification::assertSentTo($user, ResetPassword::class);
+    Notification::assertNothingSent();
 });
 
-test('reset password screen can be rendered', function () {
-    Notification::fake();
-
-    $user = User::factory()->create();
-
-    $this->post('/forgot-password', ['email' => $user->email]);
-
-    Notification::assertSentTo($user, ResetPassword::class, function ($notification) {
-        $response = $this->get('/reset-password/'.$notification->token);
-
-        $response->assertStatus(200);
-
-        return true;
-    });
+test('old password reset links return 404', function (): void {
+    $this->get('/reset-password/old-token')->assertNotFound();
 });
 
-test('password can be reset with valid token', function () {
-    Notification::fake();
-
+test('password reset submissions return 404 without changing credentials', function (): void {
     $user = User::factory()->create();
+    $hash = $user->password;
 
-    $this->post('/forgot-password', ['email' => $user->email]);
+    $this->post('/reset-password', [
+        'token' => 'old-token',
+        'email' => $user->email,
+        'password' => 'new-password',
+        'password_confirmation' => 'new-password',
+    ])->assertNotFound();
 
-    Notification::assertSentTo($user, ResetPassword::class, function ($notification) use ($user) {
-        $response = $this->post('/reset-password', [
-            'token' => $notification->token,
-            'email' => $user->email,
-            'password' => 'password',
-            'password_confirmation' => 'password',
-        ]);
-
-        $response
-            ->assertSessionHasNoErrors()
-            ->assertRedirect(route('login'));
-
-        return true;
-    });
+    expect($user->refresh()->password)->toBe($hash);
 });
