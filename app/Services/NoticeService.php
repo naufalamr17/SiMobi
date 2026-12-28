@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Policies\CompanyPolicy;
 use App\Repositories\Changes;
 use App\Repositories\Directory;
 use App\Repositories\Notices;
@@ -36,17 +37,12 @@ class NoticeService
         $reference = "$document->id-$document->revision";
         $this->outbox->add($trip->company_id, $trip->user_id, $event, $reference, 'trips.show', [$trip->id]);
 
-        $address = trim((string) config('mail.admin_address'));
-        if (! filter_var($address, FILTER_VALIDATE_EMAIL)) {
-            return;
+        $admins = $this->rules->administrators($trip->company_id, $document->branch);
+        foreach ($admins as $admin) {
+            if ($admin !== $trip->user_id) {
+                $this->outbox->add($trip->company_id, $admin, $event, $reference, 'tasks.show', [$document->id]);
+            }
         }
-        $admin = User::where('email', $address)->first();
-        if ($admin?->id === $trip->user_id) {
-            return;
-        }
-        $scope = $admin ? $this->directory->memberships($admin)->get($trip->company_id) : null;
-        $user = $scope && in_array('admin', $scope->permissions, true) ? $admin->id : null;
-        $this->outbox->add($trip->company_id, $user, $event, $reference, 'tasks.show', [$document->id], $address);
     }
 
     public function review(object $company, string $id): void
@@ -108,18 +104,21 @@ class NoticeService
     public function recipient(object $notice, array $payload): ?string
     {
         if (! $notice->user_id) {
-            return $payload['backup'];
+            return $payload['route'] === 'changes.review' ? $payload['backup'] : null;
         }
         $user = User::find($notice->user_id);
         if (! $user || ! ($scope = $this->directory->memberships($user)->get($notice->company_id))) {
             return null;
         }
         $route = $payload['route'];
-        if ($route === 'tasks.show' && $payload['backup']) {
-            return in_array('admin', $scope->permissions, true) && strcasecmp($user->email, $payload['backup']) === 0 ? $user->email : null;
-        }
-        if ($route === 'tasks.show' && ! $this->queue->visible($user, collect([$scope]))->where('d.id', $payload['parameters'][0])->exists()) {
-            return null;
+        if ($route === 'tasks.show') {
+            $final = str_ends_with($notice->event, ' approval complete');
+            if ($final && CompanyPolicy::roleFor($scope->permissions) !== 'Administrator') {
+                return null;
+            }
+            if (! $this->queue->visible($user, collect([$scope]), ! $final)->where('d.id', $payload['parameters'][0])->exists()) {
+                return null;
+            }
         }
         if ($route === 'tasks.index' && ! $this->queue->filtered($this->queue->visible($user, collect([$scope])), $payload['parameters'])->whereIn('d.status', ['pending', 'awaiting_ticket'])->exists()) {
             return null;

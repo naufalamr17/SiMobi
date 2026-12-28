@@ -25,12 +25,15 @@ test('daily digest deduplicates pending flights today through day seven and excl
     $this->assertDatabaseHas('travel_notices', ['state' => 'sent', 'attempts' => 1]);
 });
 
-it('notifies only the creator and configured administrator on final approval', function (string $decision): void {
+it('notifies only the creator and company administrators on final approval', function (string $decision): void {
     $owner = staffMember(1, ['submit']);
-    $reviewer = staffMember(1, ['approve']);
+    $reviewer = staffMember(1, ['approve', 'admin']);
     $admin = staffMember(1, CompanyPolicy::PERMISSIONS);
     $operator = staffMember(1, ['issue']);
-    config(['mail.admin_address' => $admin->email]);
+    staffMember(2, CompanyPolicy::PERMISSIONS);
+    $otherBranch = staffMember(1, CompanyPolicy::PERMISSIONS);
+    DB::table('memberships')->where('user_id', $otherBranch->id)->update(['branches' => '["Site"]']);
+    DB::table('memberships')->where('user_id', $admin->id)->update(['role' => null]);
     $ticket = assignedTicket($owner, $reviewer);
     DB::table('documents')->where('id', $ticket)->update(['type' => 'Flight']);
     $this->actingAs($decision === 'approve' ? $reviewer : $admin)->post("/tasks/$ticket", ['decision' => $decision, 'revision' => 1, 'remarks' => 'Confirmed'])->assertRedirect();
@@ -45,15 +48,28 @@ it('notifies only the creator and configured administrator on final approval', f
     $this->post("/notifications/$notice")->assertRedirect('/trips/'.fixtureKey('trips'));
     $this->get('/notifications')->assertSee('Read')->assertSee('0 unread');
     $this->actingAs($admin)->get('/notifications')->assertSee('1 unread');
+    $adminNotice = DB::table('travel_notices')->where('user_id', $admin->id)->value('id');
+    $this->post("/notifications/$adminNotice")->assertRedirect("/tasks/$ticket");
     app(NoticeService::class)->deliver();
     expect(DB::table('travel_notices')->where('state', 'sent')->count())->toBe(2);
 })->with(['approve', 'approve_final']);
 
-it('deduplicates the admin email when the creator has the same address', function (): void {
-    $owner = staffMember(1, ['submit']);
+it('sends a single update when the creator is the administrator', function (): void {
+    $owner = staffMember(1, CompanyPolicy::PERMISSIONS);
     $reviewer = staffMember(1, ['approve']);
-    config(['mail.admin_address' => $owner->email]);
     $id = assignedTicket($owner, $reviewer);
     $this->actingAs($reviewer)->post("/tasks/$id", ['decision' => 'approve', 'revision' => 1])->assertRedirect();
     $this->assertDatabaseCount('travel_notices', 1);
+});
+
+it('skips final approval email after administrator access is revoked', function (): void {
+    $owner = staffMember(1, ['submit']);
+    $reviewer = staffMember(1, ['approve']);
+    $admin = staffMember(1, CompanyPolicy::PERMISSIONS);
+    $id = assignedTicket($owner, $reviewer);
+    $this->actingAs($reviewer)->post("/tasks/$id", ['decision' => 'approve', 'revision' => 1])->assertRedirect();
+    DB::table('memberships')->where('user_id', $admin->id)->update(['role' => 'User', 'permissions' => '["submit"]']);
+    app(NoticeService::class)->deliver();
+    $this->assertDatabaseHas('travel_notices', ['user_id' => $admin->id, 'state' => 'skipped']);
+    $this->assertDatabaseHas('travel_notices', ['user_id' => $owner->id, 'state' => 'sent']);
 });
