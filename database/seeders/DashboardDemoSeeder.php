@@ -31,8 +31,8 @@ class DashboardDemoSeeder extends Seeder
 
     public function run(Directory $directory, ReportService $reports, TripService $trips, Workflow $workflow): void
     {
-        if (! app()->environment(['local', 'testing']) || ! in_array(config('mail.default'), ['log', 'array'], true)) {
-            throw new RuntimeException('Dashboard data requires a local demo with log or array mail.');
+        if (! app()->environment(['local', 'testing'])) {
+            throw new RuntimeException('Dashboard data requires a local or testing environment.');
         }
 
         $this->call(SiMobiDemoSeeder::class);

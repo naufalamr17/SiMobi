@@ -43,7 +43,9 @@ Gunakan PHP 8.3, Composer 2, Node.js 22.12 atau lebih baru, npm, serta SQLite at
 
 ## Akun demo
 
-`DatabaseSeeder` menjalankan `SiMobiDemoSeeder` pada lingkungan `local` atau `testing` dengan mailer `log` atau `array`. Seeder menyiapkan dua perusahaan aktif, lima akun, sepuluh karyawan, aturan perjalanan, dan satu pengajuan PerDin per perusahaan. Tiap pengajuan menghasilkan STPD dan FPD yang menunggu persetujuan.
+`php artisan db:seed` menjalankan `DashboardDemoSeeder` pada lingkungan `local` atau `testing`. Seeder menyiapkan dua perusahaan aktif, lima akun, 26 karyawan, serta data perjalanan, RAB, hotel, dan roster untuk 12 bulan. Setiap perusahaan memiliki contoh STPD dan FPD yang menunggu persetujuan.
+
+Untuk demo tanpa riwayat dashboard, gunakan `php artisan db:seed --class=SiMobiDemoSeeder` pada database kosong. Jika migrasi sudah selesai dan seeding gagal, jalankan kembali `php artisan db:seed`.
 
 | Role | Email | NIK | Tugas utama |
 | --- | --- | --- | --- |
@@ -75,7 +77,7 @@ php artisan migrate:fresh --seed
 - Di **Travel rules**, atur tanggal berlaku, tarif, urutan persetujuan, dan pengecualian. Simpan draf untuk memeriksa contoh jalur sebelum menerbitkan versi.
 - Saat persetujuan dokumen selesai, SiMobi membuat notifikasi untuk pembuat pengajuan dan Administrator aktif yang memiliki akses ke perusahaan dan cabang tersebut. Jika pembuat pengajuan juga Administrator, akun itu menerima satu notifikasi.
 - Alamat email diambil dari akun pengguna. Untuk pengiriman ke alamat asli, atur `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SCHEME`, dan `MAIL_FROM_ADDRESS` sesuai layanan email. Akun demo memakai alamat khusus pengujian.
-- Jalankan `php artisan simobi:notices` untuk memproses antrean sekali. Dengan `MAIL_MAILER=log`, periksa `storage/logs/laravel.log`. Dengan `array`, pesan hanya tersedia di memori proses.
+- Jalankan `php artisan simobi:notices` untuk memproses antrean sekali. Dengan `MAIL_MAILER=log`, periksa `storage/logs/laravel.log`. Dengan `array`, pesan hanya tersedia di memori proses. Saat memakai SMTP, notifikasi untuk alamat `@simobi.example.invalid` tersedia di aplikasi saja.
 
 ## Pengujian
 

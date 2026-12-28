@@ -8,8 +8,10 @@ use Illuminate\Support\Facades\Storage;
 
 it('populates the six dashboard categories for both demo companies without duplicating data', function (): void {
     Storage::fake('local');
+    config(['mail.default' => 'smtp']);
     $this->travelTo(now('Asia/Jakarta')->setDate(2026, 12, 28));
-    $this->seed(DashboardDemoSeeder::class);
+    $this->seed();
+    expect(config('mail.default'))->toBe('smtp');
     $admin = User::whereEmail('admin@simobi.example.invalid')->firstOrFail();
     $this->actingAs($admin);
     $this->assertDatabaseCount('trips', 150);

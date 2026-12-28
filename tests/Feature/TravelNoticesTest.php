@@ -4,6 +4,21 @@ use App\Policies\CompanyPolicy;
 use App\Repositories\Notices;
 use App\Services\NoticeService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+
+it('keeps demo notifications in the inbox without using SMTP', function (): void {
+    config(['mail.default' => 'smtp']);
+    $owner = staffMember(1, ['submit']);
+    $reviewer = staffMember(1, ['approve']);
+    $reviewer->update(['email' => 'reviewer@simobi.example.invalid']);
+    $ticket = assignedTicket($owner, $reviewer);
+    $service = app(NoticeService::class);
+    $service->document(fixtureKey('companies'), $ticket);
+    Mail::shouldReceive('raw')->never();
+    $service->deliver();
+    $this->assertDatabaseHas('travel_notices', ['user_id' => $reviewer->id, 'state' => 'in_app']);
+    $this->actingAs($reviewer)->get('/notifications')->assertOk()->assertSee('Review required')->assertSee('1 unread');
+});
 
 test('daily digest deduplicates pending flights today through day seven and excludes later flights', function (): void {
     $this->travelTo(now('Asia/Jakarta')->setTime(12, 0));
