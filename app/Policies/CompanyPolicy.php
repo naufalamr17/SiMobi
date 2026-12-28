@@ -70,6 +70,11 @@ class CompanyPolicy
         return ! $branch || in_array('*', $company->branches, true) || in_array($branch, $company->branches, true);
     }
 
+    public function canFinalize(object $company): bool
+    {
+        return $this->allows($company, 'admin') && $this->allows($company, 'override');
+    }
+
     public function scopes(User $user, string $ability, ?string $id, bool $includeDeleted = false): Collection
     {
         $scopes = $this->directory->memberships($user, $includeDeleted)

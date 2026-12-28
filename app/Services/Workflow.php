@@ -35,7 +35,9 @@ class Workflow
         $company = $companies[$document->company_id];
         $snapshot = json_decode($document->snapshot, true);
         $canAct = $this->queue->visible($user, $companies)->where('d.id', $id)->exists();
+        $canFinalize = $document->status === 'pending' && $document->user_id !== $user->id && app(CompanyPolicy::class)->canFinalize($company);
         $history = $this->queue->history($id);
+        $final = $history->where('decision', 'approve_final')->last();
         $route = json_decode($document->route, true);
         if ($document->status === 'pending') {
             $route[$document->stage] = $document->assignee;
@@ -46,6 +48,7 @@ class Workflow
             $action = $history->where('stage', $stage)->whereIn('decision', ['approve', 'reject'])->last();
             $current = $document->status === 'pending' && $stage === $document->stage;
             $state = match (true) {
+                $final && $stage >= $final->stage => 'Skipped',
                 $current => 'Awaiting review',
                 $document->status === 'pending' && $stage > $document->stage => 'Next',
                 $document->status === 'rejected' && $stage > $document->stage => 'Stopped',
@@ -74,7 +77,7 @@ class Workflow
             }
         }
 
-        return compact('document', 'company', 'snapshot', 'canAct', 'history', 'actions', 'path');
+        return compact('document', 'company', 'snapshot', 'canAct', 'canFinalize', 'history', 'actions', 'path');
     }
 
     public function file(User $user, string $id, string $kind): StreamedResponse
@@ -123,16 +126,23 @@ class Workflow
             $trip = $this->trips->get($current->trip_id);
             abort_unless($companies->has($trip->company_id), 403);
             abort_unless($current->revision === (int) $data['revision'], 409);
-            $document = $this->queue->visible($user, $companies)->where('d.id', $id)->first();
-            abort_unless($document, 403);
             $decision = $data['decision'];
+            $final = $decision === 'approve_final';
+            $document = $this->queue->visible($user, $companies, ! $final)->where('d.id', $id)->first();
+            abort_unless($document, 403);
+            if ($final) {
+                abort_unless($document->status === 'pending' && $trip->user_id !== $user->id && app(CompanyPolicy::class)->canFinalize($companies[$trip->company_id]), 403);
+                if (blank($data['remarks'] ?? null)) {
+                    throw ValidationException::withMessages(['remarks' => 'Explain why the remaining stages should be skipped.']);
+                }
+            }
             $route = json_decode($document->route, true);
             $update = ['revision' => $current->revision + 1, 'assignee' => null];
-            if ($document->status === 'pending' && in_array($decision, ['approve', 'reject'], true)) {
+            if ($document->status === 'pending' && in_array($decision, ['approve', 'approve_final', 'reject'], true)) {
                 $next = $document->stage + 1;
                 if ($decision === 'reject') {
                     $update['status'] = 'rejected';
-                } elseif (isset($route[$next])) {
+                } elseif (! $final && isset($route[$next])) {
                     $update['status'] = 'pending';
                     $update['stage'] = $next;
                     $update['assignee'] = $route[$next];
@@ -158,7 +168,12 @@ class Workflow
                 'document_id' => $id, 'user_id' => $user->id, 'revision' => $document->revision, 'stage' => $document->stage,
                 'decision' => $decision, 'actor_name' => $user->name, 'remarks' => $data['remarks'] ?? null, 'detail' => $data['detail'] ?? null,
             ]);
-            $this->directory->audit($document->company_id, $user, 'document.'.$decision, compact('id', 'update'));
+            $audit = compact('id', 'update');
+            if ($final) {
+                $audit['reason'] = $data['remarks'];
+                $audit['skipped'] = array_slice($route, $document->stage);
+            }
+            $this->directory->audit($document->company_id, $user, 'document.'.$decision, $audit);
 
             return ['id' => $id, 'decision' => $decision, 'status' => $update['status'], 'revision' => $update['revision']];
         });

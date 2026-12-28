@@ -110,7 +110,7 @@ class DocumentService
             throw ValidationException::withMessages(['template' => 'Approved template verification failed. Contact the company administrator.']);
         }
         $decision = $history->last();
-        $final = in_array($doc->status, ['approved', 'complete', 'replaced'], true) && $decision?->decision === 'approve' && $release !== null;
+        $final = in_array($doc->status, ['approved', 'complete', 'replaced'], true) && in_array($decision?->decision, ['approve', 'approve_final'], true) && $release !== null;
         $template = $final ? $approved : "templates/$company->code/draft/$doc->type.$extension";
         if (! $disk->exists($template)) {
             throw ValidationException::withMessages(['template' => 'Configure a private company template before printing.']);

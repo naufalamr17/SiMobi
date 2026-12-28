@@ -51,6 +51,9 @@ class WorkQueue
                             if (! $tasks && $this->policy->allows($company, 'reports')) {
                                 $eligible->orWhereRaw('1=1');
                             }
+                            if (! $tasks && $this->policy->canFinalize($company)) {
+                                $eligible->orWhere(fn (Builder $query) => $query->where('d.status', 'pending')->where('t.user_id', '<>', $user->id));
+                            }
                             if ($this->policy->allows($company, 'approve')) {
                                 $eligible->orWhere(fn (Builder $query) => $query->where('d.status', 'pending')->where('d.assignee', $user->id)->where('t.user_id', '<>', $user->id));
                             }
