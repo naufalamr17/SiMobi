@@ -1,5 +1,10 @@
-<details class="card" x-data="changeDraft(@js(route('changes.draft')),@js($errors->any()))" @toggle.self="$el.open?openDraft():saveDraft()" x-init="$nextTick(()=>openDraft())" @if($errors->any() || isset($previous)) open @endif>
-    <summary>{{ isset($previous)?'Revise and resubmit':'Request change' }} · {{ $companyCode }}</summary>
+<section class="card" x-data="changeDraft(@js(route('changes.draft')),@js($errors->any()))">
+    <button type="button" class="secondary" @click="$refs.dialog.showModal()">{{ isset($previous)?'Revise and resubmit':'Request change' }} · {{ $companyCode }}</button>
+    <dialog class="card m-auto w-full max-w-4xl backdrop:bg-black/30" x-ref="dialog" @toggle.self="$el.open?openDraft():saveDraft()" x-init="$nextTick(()=>{ if (@js($errors->any() && old('record_id')===$source->id && old('previous')===($previous->id??null))) $el.showModal() })">
+        <div class="row justify-between">
+            <h2>{{ isset($previous)?'Revise and resubmit':'Request change' }} · {{ $companyCode }}</h2>
+            <button type="button" class="secondary" @click="$refs.dialog.close()">Close</button>
+        </div>
     <form method="post" action="{{ route('changes.store') }}" class="mt-4" x-ref="edit" @input="if($event.target.type!=='file') changed()" @submit="submitted">
         <div class="row"><small role="status" x-text="status"></small><button type="button" class="secondary" x-show="!opened && !loading && !conflict" @click="openDraft">Retry</button></div>
         <fieldset :disabled="loading">
@@ -15,7 +20,8 @@
         </div>
         @if($type==='trip')
             @foreach($previous->proposed['people']??$values['people'] as $i=>$person)
-                <details class="mb-4"><summary>Traveler {{ $i+1 }} · {{ $person['name']??$person['nik']??'' }}</summary>
+                <section class="pt-4 border-t">
+                    <h3>Traveler {{ $i+1 }} · {{ $person['name']??$person['nik']??'' }}</h3>
                     <div class="fields">
                         @foreach($person as $field=>$value)
                             @continue(!is_scalar($value) || $field==='proof')
@@ -32,7 +38,7 @@
                             @include('change-upload',['item'=>$leg,'inputName'=>"proposed[people][$i][legs][$j][proof]",'fieldName'=>"proposed.people.$i.legs.$j.proof",'label'=>$leg['type'].' '.($j+1).' proof'])
                             @foreach($leg as $field=>$value)
                                 @continue(in_array($field,['proof','reuse_leave']))
-                                @if(in_array($field,['id','type','filename']))
+                                @if(in_array($field,['id','type','filename','proof_owner']))
                                     <input type="hidden" name="proposed[people][{{ $i }}][legs][{{ $j }}][{{ $field }}]" value="{{ $value }}">
                                 @else
                                     <label>{{ $leg['type'] }} · {{ Str::headline($field) }}<input name="proposed[people][{{ $i }}][legs][{{ $j }}][{{ $field }}]" value="{{ old('proposed.people.'.$i.'.legs.'.$j.'.'.$field,$value) }}"></label>
@@ -40,11 +46,12 @@
                             @endforeach
                         @endforeach
                     </div>
-                </details>
+                </section>
             @endforeach
         @endif
         <label>Reason<textarea required name="reason">{{ old('reason',$previous->reason??'') }}</textarea></label>
         </fieldset>
         <button class="btn mt-4" :disabled="loading || uploads>0 || conflict">Submit for review</button>
     </form>
-</details>
+    </dialog>
+</section>

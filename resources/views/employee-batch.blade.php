@@ -1,4 +1,4 @@
-<div x-data class="card">
+<div x-data class="card mb-0">
     <div class="row justify-between">
         <h2>Import employees · {{ $company->code }}</h2>
         <button type="button" class="secondary" @click="$refs.csv.showModal()">Import CSV</button>

@@ -5,7 +5,10 @@ use App\Models\User;
 test('login screen can be rendered', function () {
     $response = $this->get('/login');
 
-    $response->assertStatus(200);
+    $response->assertStatus(200)
+        ->assertSee('System for Integrated Mobility')
+        ->assertSee('Made with ❤️ HR, GS & IT Dept')
+        ->assertDontSee('Staff access');
 });
 
 test('users can authenticate using the login screen', function () {

@@ -33,7 +33,7 @@ class Changes
     public function corrections(object $item): Collection
     {
         return DB::table('documents')->where('trip_id', $item->trip_id)->where('link_type', "correction-$item->id")
-            ->orderBy('id')->get(['id', 'type', 'parent_id', 'status']);
+            ->orderBy('id')->get(['id', 'type', 'traveler', 'departure', 'parent_id', 'status']);
     }
 
     public function branches(?string $employee, ?string $trip): array

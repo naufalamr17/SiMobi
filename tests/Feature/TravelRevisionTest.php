@@ -88,7 +88,7 @@ test('an issued ticket stays available while the replacement goes through approv
     $this->assertDatabaseHas('documents', ['id' => fixtureKey('documents', 5), 'parent_id' => fixtureKey('documents', 3), 'amount' => 1000000, 'status' => 'pending', 'assignee' => $this->senior->id]);
     expect($flights())->toBe(1);
     $this->actingAs($this->owner)->get('/tasks/'.fixtureKey('documents', 3))->assertOk()->assertDontSee('Request return');
-    $this->actingAs($operations)->get('/tasks/changes')->assertOk()->assertSee('Flight #'.fixtureKey('documents', 5));
+    $this->actingAs($operations)->get('/tasks/changes')->assertOk()->assertSee('Flight · '.$this->owner->name.' · 2027-01-01')->assertDontSee('Flight #'.fixtureKey('documents', 5));
     $this->post('/changes/'.fixtureKey('change_requests', 1), ['decision' => 'fulfill', 'reason' => 'Premature'])->assertSessionHasErrors('decision');
     $this->actingAs($this->senior)->post('/tasks/'.fixtureKey('documents', 5), ['revision' => 1, 'decision' => 'approve'])->assertRedirect();
     $this->actingAs($operations)->post('/changes/'.fixtureKey('change_requests', 1), ['decision' => 'fulfill', 'reason' => 'Still missing ticket'])->assertSessionHasErrors('decision');
@@ -173,7 +173,7 @@ test('a correction keeps private evidence across validation and only assigned re
     $this->actingAs($this->admin)->get('/tasks/changes')->assertOk()->assertSee('Download evidence');
     $this->get($url)->assertDownload();
     $this->get('/changes/'.fixtureKey('change_requests', 1).'/evidence/'.$leg['proof'])->assertNotFound();
-    $this->post('/changes/'.fixtureKey('change_requests',1), ['decision' => 'reject', 'reason' => 'Check dates'])->assertRedirect();
+    $this->post('/changes/'.fixtureKey('change_requests', 1), ['decision' => 'reject', 'reason' => 'Check dates'])->assertRedirect();
     $this->get($url)->assertNotFound();
     $this->actingAs($this->owner)->get($url)->assertDownload();
 });

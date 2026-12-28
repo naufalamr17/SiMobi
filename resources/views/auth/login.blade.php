@@ -1,8 +1,8 @@
 <x-guest-layout>
-    <div class="kicker">Staff access</div>
+
     <h1>Sign in to SiMobi</h1>
     <x-auth-session-status :status="session('status')" />
-    <form method="post" action="{{ route('login') }}" class="space-y-5">
+    <form method="post" action="{{ route('login') }}" class="space-y-4">
         @csrf
         <label>Work email<input name="email" type="email" required autofocus autocomplete="username" value="{{ old('email') }}"></label>
         <x-input-error :messages="$errors->get('email')" />

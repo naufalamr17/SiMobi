@@ -115,5 +115,6 @@
     @if($errors->any())<div class="card text-rose-600 dark:text-rose-300" role="alert">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>@endif
     {{ $slot }}
 </main>
+@include('layouts.footer')
 </div>
 </body></html>

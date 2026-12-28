@@ -1,6 +1,7 @@
 <x-app-layout>
     <a href="{{ route(request('records')?'records.index':'tasks.index',request()->except('records')) }}">‹ Back to results</a>
-    <div class="kicker mt-6">{{ $company->legal_name }} · {{ $document->reason }} #{{ $document->trip_id }}</div>
+    @php($number=json_decode($document->numbers,true)[$document->type]??null)
+    <div class="kicker mt-6">{{ $company->legal_name }} · {{ $document->reason }} @if($number) · {{ $number }} @endif</div>
     <h1>{{ $document->type }} · {{ $document->traveler }}</h1>
     <div class="card">
         <div class="row justify-between"><span class="tag">{{ Str::headline($document->status) }}</span><strong>IDR {{ number_format($document->amount) }}</strong></div>
@@ -35,11 +36,11 @@
             <p class="mt-2">Imported · {{ $snapshot['legacy']['reference'] }} · {{ $snapshot['legacy']['number'] }}</p>
         @endisset
         @if(isset($snapshot['approval']))
-            <p class="mt-2">Version #{{ $snapshot['rule'] }} · {{ $snapshot['approval']['path'] }} · {{ count($snapshot['approval']['route']) }} approval stages</p>
+            <p class="mt-2">{{ $snapshot['approval']['path'] }} · {{ count($snapshot['approval']['route']) }} approval stages</p>
         @endif
         <dl class="fields">
             @foreach(array_merge($snapshot['person'],$snapshot['leg']??[]) as $key=>$value)
-                @continue(!is_scalar($value) || in_array($key,['id','proof','active','created_at','updated_at','revision','employee_id','company_id']))
+                @continue(!is_scalar($value) || str_ends_with($key,'_id') || in_array($key,['id','proof','proof_owner','active','created_at','updated_at','revision','legacy_id']))
                 <div><dt class="kicker">{{ Str::headline($key) }}</dt><dd>{{ $value }}</dd></div>
             @endforeach
         </dl>
@@ -88,7 +89,7 @@
     <section class="card">
         <h2>Decision history</h2>
         @forelse($history as $event)
-            <div class="mb-3"><strong>{{ $event->name }} · {{ $event->decision==='approve_final' ? 'Administrator final approval' : ucfirst($event->decision) }}</strong><small>{{ $event->created_at }} · Stage {{ $event->stage+1 }}</small><p>{{ $event->remarks }} {{ $event->detail }}</p></div>
+            <div class="mb-3"><strong>{{ $event->name }} · {{ $event->decision==='approve_final' ? 'Administrator final approval' : ucfirst($event->decision) }}</strong><small>{{ $event->created_at }} · Stage {{ $event->stage+1 }}</small><p>{{ $event->remarks }} {{ preg_replace('/#?[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}/i','Reviewer',$event->detail??'') }}</p></div>
         @empty
             <p>No decisions yet.</p>
         @endforelse

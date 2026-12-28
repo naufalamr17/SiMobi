@@ -33,7 +33,7 @@ class TravelCorrections
     {
         $id = $this->directory->save('documents', $replacement + [
             'trip_id' => $item->trip_id, 'parent_id' => $original->id, 'link_type' => "correction-$item->id",
-            'link_reason' => "Change #$item->id", 'is_return' => $original->is_return, 'ticket_reason' => $original->ticket_reason,
+            'link_reason' => $item->reason, 'is_return' => $original->is_return, 'ticket_reason' => $original->ticket_reason,
         ]);
         $this->notifications->document($item->company_id, $id);
         foreach ($this->rules->team($item->company_id, 'issue', $original->branch)->except($item->user_id) as $user => $name) {

@@ -12,7 +12,7 @@ export default function trip(payload, revision, url, staff) {
     let sequence = 0;
     return {
         payload, revision, staff, status: 'Draft', dirty: false, busy: false, uploading: 0,
-        errors: {}, review: null, conflict: false, signedOut: false, collapsed: {}, failedUploads: {},
+        errors: {}, review: null, conflict: false, signedOut: false, editing: null, failedUploads: {},
         summary(person, index) {
             const fields = Object.keys(this.errors).filter(key => key.startsWith('people.'+index+'.')).length;
             const quote = person.legs.reduce((total, leg) => total + Number(leg.quote||0), 0);
@@ -21,13 +21,9 @@ export default function trip(payload, revision, url, staff) {
                 proofs+'/'+person.legs.length+' leg proofs', 'Quotes IDR '+quote.toLocaleString('en-US'),
                 fields ? fields+' fields to check' : ''].filter(Boolean).join(' · ');
         },
-        async toggle(person) {
-            const closing = !this.collapsed[person.id];
-            if (closing) {
-                await this.save();
-                if (this.dirty) return;
-            }
-            this.collapsed[person.id] = closing;
+        editTraveler(person, index) {
+            this.editing = person.id;
+            this.$nextTick(() => document.getElementById('people.' + index)?.focus());
         },
         async reconnect() {
             this.busy = true;
@@ -81,6 +77,7 @@ export default function trip(payload, revision, url, staff) {
         },
         addPerson() {
             this.payload.people.push({id: uuid(), none: false, pocket: false, type: this.payload.reason === 'Onboarding' ? 'Onboarding' : 'Employee', legs: []});
+            this.editTraveler(this.payload.people.at(-1), this.payload.people.length - 1);
             if (!['PerDin','Cuti Roster'].includes(this.payload.reason)) {
                 this.addLeg(this.payload.people.at(-1),'Flight');
             }
@@ -179,7 +176,7 @@ export default function trip(payload, revision, url, staff) {
         },
         focusField(key) {
             const person = this.payload.people[key.split('.')[1]];
-            if (person) this.collapsed[person.id]=false;
+            if (person) this.editing = person.id;
             this.$nextTick(() => {
                 const field=document.getElementById(key) || document.getElementById(key.split('.').slice(0,2).join('.')) || this.$refs.errors;
                 field?.scrollIntoView({block:'center'});

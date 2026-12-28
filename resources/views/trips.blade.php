@@ -10,7 +10,7 @@
             <label class="grow">Travel reason<select name="reason" required>
                 @foreach(App\Services\Itinerary::REASONS as $reason)<option value="{{ $reason }}">{{ $reason==='PerDin'?'Perjalanan Dinas':$reason }}</option>@endforeach
             </select></label>
-            <button class="btn mt-5">+ New submission</button>
+            <button class="btn">+ New submission</button>
         </form>
     @else
         <div class="card">An active company and linked staff membership are required for new travel.</div>

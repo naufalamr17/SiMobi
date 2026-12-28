@@ -1,4 +1,5 @@
 import Alpine from 'alpinejs';
+import './flight-map';
 
 import trip from './trip';
 Alpine.data('trip', trip);
@@ -64,7 +65,7 @@ Alpine.data('changeDraft', (url, hasErrors) => {
             return response.json();
         },
         async openDraft(){
-            if(this.opened || this.loading || !this.$root.open) return;
+            if(this.opened || this.loading || !this.$refs.dialog.open) return;
             this.loading=true;
             try{
                 const data = new FormData(this.$refs.edit);

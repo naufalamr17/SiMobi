@@ -46,9 +46,9 @@ class TaskController extends Controller
 
     public function link(LinkedTicketRequest $request, string $document, LinkedTicketService $service): RedirectResponse
     {
-        $id = $service->create($request->user(), $document, $request->validated());
+        $service->create($request->user(), $document, $request->validated());
 
-        return to_route('records.index')->with('notice', "Ticket #$id submitted.");
+        return to_route('records.index')->with('notice', 'Ticket submitted.');
     }
 
     public function store(DecisionRequest $request, string $document): RedirectResponse
