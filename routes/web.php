@@ -68,6 +68,7 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/staff', [DirectoryController::class, 'staff'])->name('staff.index');
     Route::get('/companies/{company}/staff', [DirectoryController::class, 'staff'])->name('staff.company');
     Route::post('/companies/{company}/staff', [DirectoryController::class, 'grant'])->name('staff.grant');
+    Route::put('/companies/{company}/staff/roles', [DirectoryController::class, 'roles'])->name('staff.roles');
     Route::get('/companies', [DirectoryController::class, 'index'])->name('companies.index');
     Route::post('/companies/{company?}', [DirectoryController::class, 'company'])->whereUuid('company')->name('companies.save');
     Route::post('/companies/{company}/employees/batch', [DirectoryController::class, 'batch'])->name('employees.batch');

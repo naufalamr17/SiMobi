@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\Models\User;
+use App\Policies\CompanyPolicy;
 use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
@@ -117,11 +118,16 @@ class Directory
         return User::where('active', true)->where('microsoft_identity', $identity)->first();
     }
 
-    public function provision(User $user, object $company, ?string $employee, array $permissions, array $branches, bool $active): void
+    public function provision(User $user, object $company, ?string $employee, array $permissions, array $branches, bool $active, ?string $role = null): void
     {
         $existing = DB::table('memberships')->where('company_id', $company->id)->where('user_id', $user->id)->first();
         abort_if($existing?->deleted_at !== null, 409, 'Restore this user from the activity log first.');
+        $role ??= CompanyPolicy::roleFor($permissions);
+        if ($role) {
+            $permissions = CompanyPolicy::matrix($company)[$role];
+        }
         $this->save('memberships', [
+            'role' => $role,
             'company_id' => $company->id, 'user_id' => $user->id, 'employee_id' => $employee, 'active' => $active,
             'permissions' => json_encode($permissions), 'branches' => json_encode($branches),
         ], $existing?->id);

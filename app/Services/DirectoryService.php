@@ -64,6 +64,9 @@ class DirectoryService
         $scopes = $this->policy->scopes($actor, 'admin', $id);
         $company = $scopes->get($id);
         $query = $this->directory->staffList($company ? [$id] : $scopes->keys()->all());
+        if (! $company && $scopes->count() === 1) {
+            $company = $scopes->first();
+        }
         $editing = isset($filters['edit']) ? (clone $query)->where('m.id', $filters['edit'])->firstOrFail() : null;
         if ($editing) {
             abort_if($editing->user_id === $actor->id, 403);
@@ -82,7 +85,7 @@ class DirectoryService
         $this->policy->require($actor, $id, 'export');
         $rows = $this->directory->staff($id)->map(fn (object $member) => [
             $company->code, $member->nik, $member->name, $member->email, $member->organization,
-            $member->position, $member->branch, CompanyPolicy::role(json_decode($member->permissions, true)),
+            $member->position, $member->branch, CompanyPolicy::role($member) ?? 'Legacy access',
             $member->active ? 'Active' : 'Disabled',
         ]);
         $this->directory->audit($id, $actor, 'staff.export', ['count' => $rows->count()]);
@@ -90,13 +93,46 @@ class DirectoryService
         return app(ReportService::class)->spreadsheet(['company', 'nik', 'name', 'email', 'department', 'position', 'branch', 'role', 'status'], $rows, "$company->code-users");
     }
 
+    public function saveRoles(User $actor, string $id, array $data): void
+    {
+        $this->directory->transaction(function () use ($actor, $id, $data): void {
+            $company = $this->directory->company($id);
+            $scope = $this->administrator($actor, $id);
+            abort_if(array_diff(CompanyPolicy::PERMISSIONS, $scope->permissions), 403);
+            $before = CompanyPolicy::matrix($company);
+            if (! hash_equals(hash('sha256', json_encode($before)), $data['version'])) {
+                throw ValidationException::withMessages(['grants' => 'The matrix has changed. Reload it before saving.']);
+            }
+
+            $matrix = CompanyPolicy::ROLES;
+            foreach (array_keys($matrix) as $role) {
+                if ($role !== 'Administrator') {
+                    $matrix[$role] = array_values(array_intersect(CompanyPolicy::EDITABLE, $data['grants'][$role] ?? []));
+                }
+            }
+            $history = new History;
+            foreach ($this->directory->staff($id) as $member) {
+                $role = CompanyPolicy::role($member);
+                if (! $role || $before[$role] === $matrix[$role]) {
+                    continue;
+                }
+                if (! in_array('approve', $matrix[$role], true) && $history->hasWork($id, $member->user_id)) {
+                    throw ValidationException::withMessages(['grants' => "Reassign pending approvals for $member->name first."]);
+                }
+                $this->directory->save('memberships', ['role' => $role, 'permissions' => json_encode($matrix[$role])], $member->id);
+            }
+            $this->directory->save('companies', ['role_matrix' => json_encode($matrix)], $id);
+            $this->directory->audit($id, $actor, 'roles.updated', compact('before', 'matrix'));
+        });
+    }
+
     public function grant(User $actor, string $id, array $data): void
     {
         $this->directory->transaction(function () use ($actor, $id, $data): void {
             $this->directory->company($id);
             $company = $this->administrator($actor, $id);
-            $role = $data['role'] ?? 'Custom';
-            $permissions = CompanyPolicy::ROLES[$role] ?? $data['permissions'] ?? [];
+            $role = $data['role'];
+            $permissions = CompanyPolicy::matrix($company)[$role];
             $branches = array_values(array_unique(array_filter(array_map('trim', explode(',', $data['branches'])))));
             $employee = $this->directory->employees($company)->where('nik', $data['nik'])->lockForUpdate()->first();
             if ($role === 'Administrator') {
@@ -126,7 +162,7 @@ class DirectoryService
                     throw ValidationException::withMessages(['role' => 'Reassign pending approvals first.']);
                 }
             }
-            $this->directory->provision($account, $company, $employee->id, $permissions, $branches, (bool) $data['active']);
+            $this->directory->provision($account, $company, $employee->id, $permissions, $branches, (bool) $data['active'], $role);
             if ($existing) {
                 $history->log($actor, $id, 'memberships', $original, $history->record($id, 'memberships', $existing->id), 'edited', $data['reason']);
 

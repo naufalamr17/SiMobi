@@ -9,12 +9,12 @@ test('company-wide administrators grant verified employee access without self pr
     $this->actingAs($admin)->get($url)->assertForbidden();
     DB::table('memberships')->where('user_id', $admin->id)->update(['branches' => '["*"]']);
     $this->get($url)->assertOk()->assertSee($staff->email);
-    $input = ['email' => $staff->email, 'nik' => '002', 'permissions' => ['submit', 'issue'], 'branches' => 'HO', 'active' => 1, 'reason' => 'Operations'];
+    $input = ['email' => $staff->email, 'nik' => '002', 'role' => 'Operations', 'branches' => 'HO', 'active' => 1, 'reason' => 'Operations'];
     $this->post($url, $input)->assertSessionHasNoErrors();
-    $this->assertDatabaseHas('memberships', ['user_id' => $staff->id, 'permissions' => '["submit","issue"]']);
+    $this->assertDatabaseHas('memberships', ['user_id' => $staff->id, 'permissions' => '["issue","actual","reports","export"]']);
     $this->post('/companies/'.fixtureKey('companies', 2).'/staff', $input)->assertForbidden();
     $this->post($url, array_replace($input, ['email' => $admin->email, 'nik' => '001']))->assertForbidden();
-    $this->post($url, array_replace($input, ['permissions' => ['activate']]))->assertForbidden();
+    $this->post($url, array_replace($input, ['role' => 'Administrator']))->assertForbidden();
     $this->post($url, array_replace($input, ['active' => 0]))->assertRedirect();
     $this->assertDatabaseHas('memberships', ['user_id' => $staff->id, 'active' => 0]);
 });

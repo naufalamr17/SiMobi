@@ -19,10 +19,9 @@ class MembershipRequest extends FormRequest
     {
         return [
             'email' => 'required|email|max:200', 'nik' => 'required|string|max:60', 'active' => 'required|boolean',
-            'role' => ['sometimes', Rule::in([...array_keys(CompanyPolicy::ROLES), 'Custom'])],
+            'role' => ['required', Rule::in(array_keys(CompanyPolicy::ROLES))],
             'password' => 'nullable|string|min:12|max:72|confirmed',
-            'branches' => 'required|string|max:500', 'permissions' => 'sometimes|array',
-            'permissions.*' => Rule::in(CompanyPolicy::PERMISSIONS), 'reason' => 'required|string|max:500',
+            'branches' => 'required|string|max:500', 'reason' => 'required|string|max:500',
         ];
     }
 }
