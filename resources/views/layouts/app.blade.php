@@ -87,6 +87,12 @@
             </button>
             <div class="account-tools">
                 {{ $action ?? '' }}
+                <a href="{{ route('notices.index') }}" aria-label="Notifications, {{ $unreadNotices }} unread" title="Notifications" class="relative p-1 text-gray-700">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M5 10a7 7 0 0 1 14 0c0 5 2 6 2 7H3c0-1 2-2 2-7M10 21h4"/>
+                    </svg>
+                    @if($unreadNotices)<span class="absolute -top-1 -right-1 rounded-full bg-green-700 px-1 text-[10px] text-white">{{ min(99,$unreadNotices) }}{{ $unreadNotices>99?'+':'' }}</span>@endif
+                </a>
                 <details class="account-menu" name="main-navigation-dropdown" @click.outside="$el.open=false" @keydown.escape="$el.open=false">
                     <summary class="account-avatar" aria-label="Account for {{ auth()->user()->name }}">
                         {{ Str::upper(Str::substr(auth()->user()->name, 0, 1)) }}

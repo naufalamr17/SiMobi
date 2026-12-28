@@ -2,6 +2,8 @@
 
 namespace App\Repositories;
 
+use App\Models\User;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -15,6 +17,16 @@ class Notices
             'company_id' => $company, 'user_id' => $user, 'event' => $event, 'fingerprint' => $key,
             'payload' => encrypt(compact('route', 'parameters', 'backup')), 'available_at' => now(), 'created_at' => now(), 'updated_at' => now(),
         ]);
+    }
+
+    public function inbox(User $user): Builder
+    {
+        return DB::table('travel_notices as n')
+            ->join('companies as c', 'c.id', '=', 'n.company_id')
+            ->join('memberships as m', fn ($join) => $join->on('m.company_id', '=', 'n.company_id')->on('m.user_id', '=', 'n.user_id'))
+            ->where('n.user_id', $user->id)->where('m.active', true)
+            ->whereNull('c.deleted_at')->whereNull('m.deleted_at')->where('n.state', '!=', 'skipped')
+            ->select('n.*', 'c.code');
     }
 
     public function companies(): Collection

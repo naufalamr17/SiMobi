@@ -160,7 +160,12 @@ class Workflow
                 abort(403);
             }
             $this->directory->save('documents', $update, $id);
-            app(NoticeService::class)->document($document->company_id, $id);
+            $notices = app(NoticeService::class);
+            if (in_array($update['status'], ['approved', 'awaiting_ticket'], true)) {
+                $notices->approved($document, $trip);
+            } else {
+                $notices->document($document->company_id, $id);
+            }
             if (in_array($decision, ['reject', 'issue'], true)) {
                 app(Notices::class)->add($document->company_id, $trip->user_id, 'Travel update', "$id-$document->revision", 'trips.show', [$trip->id]);
             }
