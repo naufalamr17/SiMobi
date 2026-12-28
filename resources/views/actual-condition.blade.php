@@ -8,8 +8,8 @@
         </div>
     @endif
     @if(in_array('actual',$company->permissions))
-        <details class="card" @if($errors->any()) open @endif>
-            <summary>{{ $actual?'Correct actuals':'Record actual condition' }}</summary>
+        <section class="card">
+            <h2>{{ $actual?'Correct actuals':'Record actual condition' }}</h2>
             <form method="post" action="{{ route('tasks.actual',$document->id) }}">
                 @csrf
                 <input type="hidden" name="revision" value="{{ $document->revision }}">
@@ -26,6 +26,6 @@
                 <label class="my-4">Remarks or correction reason<textarea required name="remarks">{{ old('remarks') }}</textarea></label>
                 <button class="btn">Save actuals</button>
             </form>
-        </details>
+        </section>
     @endif
 @endif

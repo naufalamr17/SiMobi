@@ -33,7 +33,7 @@ class Roster
     public function tickets(object $company): Builder
     {
         return $this->documents($company)->whereIn('d.type', ['Flight', 'Rail'])
-            ->select('d.id', 'd.nik', 'd.trip_id', 'd.participant', 'd.departure', 'd.actual_price', 'd.is_return', 't.reason', 'd.ticket_reason', 'd.branch');
+            ->select('d.id', 'd.nik', 'd.trip_id', 'd.participant', 'd.type', 'd.departure', 'd.actual_price', 'd.is_return', 't.reason', 'd.ticket_reason', 'd.branch');
     }
 
     public function costs(array $ids): Builder

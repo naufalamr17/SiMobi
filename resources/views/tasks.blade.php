@@ -19,7 +19,7 @@
             @endforeach
         </div>
     @endif
-    @if($approvals)<details class="mb-4"><summary>Filters</summary>@endif
+
     <form class="card" method="get">
         <div class="fields">
             <label>Company<select name="company"><option value="">All authorized companies</option>
@@ -40,31 +40,18 @@
             @endif
         </div>
     </form>
-    @if($approvals)</details>
-        <div class="md:hidden">
-            @forelse($rows as $row)
-                <a class="card block" href="{{ route('tasks.show',[$row->id]+request()->query()) }}">
-                    <div class="row justify-between"><span class="tag">{{ $companies[$row->company_id]->code }}</span>{{ $row->type }} #{{ $row->id }}</div>
-                    <h2 class="mt-3">{{ $row->traveler }}</h2>
-                    <small>{{ $row->reason }} · {{ $row->departure }}</small>
-                    <span class="btn mt-3">Review</span>
-                </a>
-            @empty<p>No pending approvals.</p>@endforelse
-            {{ $rows->links() }}
-        </div>
-    @endif
-    <section class="card overflow-x-auto {{ $approvals?'hidden md:block':'' }}">
+    <section class="card overflow-x-auto">
         <table>
             <thead><tr><th>Company</th><th>Traveler</th><th>Record</th><th>Departure / Route</th><th>Quote / Actual</th><th>Status</th><th>Age</th><th></th></tr></thead>
             <tbody>
             @forelse($rows as $row)
                 <tr><td><span class="tag">{{ $companies[$row->company_id]->code }}</span></td>
                     <td>{{ $row->traveler }}<small>{{ $row->nik }}</small></td>
-                    <td>{{ $row->type }} #{{ $row->id }}<small>{{ $row->reason }}</small></td>
+                    <td>{{ $row->type }}<small>{{ json_decode($row->numbers,true)[$row->type]??$row->reason }}</small></td>
                     @php($leg=json_decode($row->snapshot,true)['leg']??null)
-                    <td>{{ $row->departure }}@if($leg)<small>{{ $leg['origin']??'' }} – {{ $leg['destination']??'' }} · {{ $leg['carrier']??'' }}</small>@endif</td>
+                    <td>{{ $row->departure }}@if(!$leg)<small>{{ $row->destination }}</small>@endif @if($leg)<small>{{ $leg['origin']??'' }} – {{ $leg['destination']??'' }} · {{ $leg['carrier']??'' }}</small>@endif</td>
                     <td>{{ number_format($row->amount) }}<small>{{ $row->actual_price===null?'—':number_format($row->actual_price) }}</small></td>
-                    <td>{{ ['pending'=>'Approval · '.($row->stage+1),'issued'=>'Need actual','awaiting_ticket'=>'Upload ticket'][$row->status]??ucfirst($row->status) }}
+                    <td>{{ ['pending'=>'Approval · '.($row->stage+1),'issued'=>'Need actual','awaiting_ticket'=>'Book ticket'][$row->status]??ucfirst($row->status) }}
                         @if($row->status==='pending')
                             <small>{{ $row->assignee===auth()->id() && $row->user_id!==auth()->id()?'Assigned to you':'Reviewer · '.($row->reviewer_name??'Unassigned') }}</small>
                         @endif

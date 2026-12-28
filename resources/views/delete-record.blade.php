@@ -4,7 +4,7 @@
         <dialog x-ref="confirm" class="card m-auto w-full max-w-md backdrop:bg-black/30">
             <form method="post" action="{{ route('history.destroy',[$company->id,$subject,$record->id]) }}">
                 @csrf @method('DELETE')
-                <h2>Delete {{ $record->name }} · {{ $company->code }}</h2>
+                <h2>Delete {{ $record->name ?? $record->payload['destination'] ?? 'draft' }} · {{ $company->code }}</h2>
                 <label class="my-4">Reason for deletion<input name="reason" maxlength="500" required></label>
                 <div class="row">
                     <button class="danger">Confirm deletion</button>

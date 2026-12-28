@@ -1,6 +1,6 @@
 <x-app-layout>
     <a href="{{ route('trips.index') }}">‹ My Requests</a>
-    <div class="kicker mt-6">{{ $company->legal_name }} · #{{ $trip->id }}</div>
+    <div class="kicker mt-6">{{ $company->legal_name }}</div>
     @if($trip->status!=='draft')
         <h1>{{ $trip->destination }}</h1>
         <section class="card"><h2>{{ $trip->reason }} · {{ $trip->departure }} – {{ $trip->payload['end'] }}</h2>
@@ -8,13 +8,21 @@
             <strong>Planned IDR {{ number_format($trip->planned) }}</strong>
             @foreach($trip->numbers as $number)<p>{{ $number }}</p>@endforeach
         </section>
-        @foreach($documents as $document)
-            <div class="card row justify-between">
-                <h3>{{ $document->traveler }} · {{ $document->type }}</h3>
-                <span class="tag">{{ $document->status }}</span>
-                @if(Route::has('tasks.show'))<a href="{{ route('tasks.show',$document->id) }}">Details</a>@endif
-            </div>
-        @endforeach
+        <section class="card overflow-x-auto">
+            <table>
+                <thead><tr><th>Traveler</th><th>Document</th><th>Departure</th><th>Amount · IDR</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody>
+                    @foreach($documents as $document)
+                        <tr>
+                            <td>{{ $document->traveler }}</td><td>{{ $document->type }}</td>
+                            <td>{{ $document->departure }}</td><td>{{ number_format($document->amount) }}</td>
+                            <td><span class="tag">{{ Str::headline($document->status) }}</span></td>
+                            <td><a href="{{ route('tasks.show',$document->id) }}">Details</a></td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </section>
         @if($trip->status==='legacy')<p class="card">Imported trip · Original references preserved</p>@else
         @include('change-form',['companyCode'=>$company->code,'source'=>$trip,'type'=>'trip','values'=>$trip->payload])
         @endif
@@ -35,17 +43,29 @@
                 </div>
                 <datalist id="zones"><option>Asia/Jakarta</option><option>Asia/Makassar</option><option>Asia/Jayapura</option></datalist>
                 <datalist id="staff"><template x-for="employee in staff"><option :value="employee.nik" x-text="employee.name"></option></template></datalist>
+                <section class="card overflow-x-auto" x-show="payload.people.length">
+                    <table>
+                        <thead><tr><th>Traveler</th><th>Summary</th><th>Action</th></tr></thead>
+                        <tbody>
+                            <template x-for="(person,i) in payload.people" :key="person.id">
+                                <tr>
+                                    <td x-text="person.name || staff.find(employee=>employee.nik===person.nik)?.name || 'Traveler '+(i+1)"></td>
+                                    <td x-text="summary(person,i)"></td>
+                                    <td><div class="row">
+                                        <button type="button" class="secondary" @click="editTraveler(person,i)">Edit</button>
+                                        <button type="button" class="danger" @click="payload.people.splice(i,1); errors={}">Remove</button>
+                                    </div></td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </section>
                 <template x-for="(person,i) in payload.people" :key="person.id">
-                    <section class="card" :id="'people.'+i" tabindex="-1">
+                    <section class="card" :id="'people.'+i" tabindex="-1" x-show="editing===person.id">
                         <div class="row justify-between">
                             <h2 x-text="'Traveler '+(i+1)"></h2>
-                            <div class="row">
-                                <button type="button" class="secondary" @click="toggle(person)" :aria-expanded="!collapsed[person.id]" x-text="collapsed[person.id]?'Edit details':'Collapse'"></button>
-                                <button type="button" class="danger" @click="payload.people.splice(i,1); errors={}">Remove traveler</button>
-                            </div>
+                            <button type="button" class="secondary" @click="editing=null">Done</button>
                         </div>
-                        <p class="my-2" x-text="summary(person,i)"></p>
-                        <div x-show="!collapsed[person.id]">
                         <div class="fields">
                             <label x-show="payload.reason==='PerDin'">Type<select x-model="person.type"><option>Employee</option><option>Guest</option><option>Vendor</option><option disabled>Onboarding</option></select></label>
                             <label x-show="person.type==='Employee'">Employee NIK<input list="staff" x-model="person.nik" :id="'people.'+i+'.nik'"></label>
@@ -113,7 +133,6 @@
                             <button class="secondary" type="button" @click="addLeg(person,'Flight')">+ Flight</button>
                             <button class="secondary" type="button" x-show="payload.reason!=='Cuti Roster'" @click="addLeg(person,'Rail')">+ Rail</button>
                         </div>
-                        </div>
                     </section>
                 </template>
                 <button type="button" class="secondary mb-5" @click="addPerson">+ Add traveler</button>
@@ -123,7 +142,11 @@
             </div>
             <section class="card" x-show="review" x-cloak>
                 <h2 x-text="'Planned IDR '+review?.total.toLocaleString('id-ID')"></h2>
-                <template x-for="item in review?.items || []"><p x-text="item.traveler+' · '+item.type+' · IDR '+item.amount.toLocaleString('id-ID')"></p></template>
+                <table><thead><tr><th>Traveler</th><th>Document</th><th>Amount · IDR</th></tr></thead>
+                    <tbody><template x-for="item in review?.items || []"><tr>
+                        <td x-text="item.traveler"></td><td x-text="item.type"></td><td x-text="item.amount.toLocaleString('id-ID')"></td>
+                    </tr></template></tbody>
+                </table>
             </section>
             <div class="card row sticky bottom-2 justify-between">
                 <small role="status" x-text="uploading?'Uploading…':status"></small>

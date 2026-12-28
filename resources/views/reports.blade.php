@@ -33,6 +33,7 @@
             $scope=$section['company'];
             $plans=$section['plans'];
             $shares=collect($section['shares']);
+            $documents=$section['records']->keyBy('id');
         @endphp
         <div class="row justify-between mt-8 report-company-heading">
             <h2>{{ $scope->legal_name }}</h2>
@@ -78,32 +79,37 @@
                 <a href="{{ route('records.index',['company'=>$scope->id,'from'=>$section['year'].'-01-01','to'=>$section['year'].'-12-31']) }}">Scheduled records</a>
             </div>
             <p>Volume follows scheduled departures. Spending follows actual travel dates where recorded. All amounts in IDR.</p>
-            @foreach($section['months'] as $month=>$categories)
-                @php($volume=collect($categories))
-                <details class="mt-3 border-t border-slate-200 dark:border-slate-700 pt-3 report-month" @if($month===$period) open @endif>
-                    <summary>{{ $month }} · {{ $volume->sum('flight') }} flights · {{ $volume->sum('rail') }} rail · IDR {{ number_format($volume->sum('actual')) }}</summary>
-                    @if($categories)
-                    <div class="overflow-x-auto">
-                        <table><thead><tr><th>Category</th>@foreach(App\Services\ReportService::HEADINGS as $heading)<th>{{ $heading }}</th>@endforeach<th>Records</th></tr></thead>
-                        <tbody>
-                        @foreach($categories as $category=>$values)
-                            <tr><td>{{ $category }}</td>
-                            @foreach(App\Services\ReportService::metrics($values) as $metric=>$value)
-                                <td>{{ in_array($metric,['count','budget']) && !in_array('*',$scope->branches)?'—':number_format($value) }}</td>
-                            @endforeach
-                            <td>@foreach(array_keys($values['ids']??[]) as $record)<a href="{{ route('tasks.show',$record) }}">#{{ $record }}</a> @endforeach</td></tr>
+            <div class="overflow-x-auto mt-4">
+                <table>
+                    <thead><tr><th>Month</th><th>Category</th>@foreach(App\Services\ReportService::HEADINGS as $heading)<th>{{ $heading }}</th>@endforeach<th>Records</th></tr></thead>
+                    <tbody>
+                        @foreach($section['months'] as $month=>$categories)
+                            @forelse($categories as $category=>$values)
+                                <tr @class(['bg-green-50'=>$month===$period])>
+                                    <td>{{ $month }}</td><td>{{ $category }}</td>
+                                    @foreach(App\Services\ReportService::metrics($values) as $metric=>$value)
+                                        <td>{{ in_array($metric,['count','budget']) && !in_array('*',$scope->branches)?'—':number_format($value) }}</td>
+                                    @endforeach
+                                    <td>
+                                        @foreach(array_keys($values['ids']??[]) as $record)
+                                            @php($document = $documents[$record])
+                                            <a class="block whitespace-nowrap" href="{{ route('tasks.show',$record) }}">{{ $document->type }} · {{ $document->traveler }} · {{ $document->departure }}</a>
+                                        @endforeach
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr><td>{{ $month }}</td><td colspan="14">No records in scope.</td></tr>
+                            @endforelse
                         @endforeach
-                        </tbody></table>
-                    </div>
-                    @else<p>No records in scope.</p>@endif
-                </details>
-            @endforeach
+                    </tbody>
+                </table>
+            </div>
         </section>
     @endforeach
     @php($budgets=$sections->first()['budgets'])
     @if(!$combined && in_array('maintain',$company->permissions) && in_array('*',$company->branches))
-        <details class="card">
-            <summary>Record or revise budget</summary>
+        <section class="card">
+            <h2>Record or revise budget</h2>
             <form method="post">@csrf
                 <div class="fields">
                     <label>Month<input type="month" name="period" value="{{ $period }}" required></label>
@@ -115,7 +121,17 @@
                 </div>
                 <button class="btn">Save version</button>
             </form>
-            @foreach($budgets as $budget)<p>{{ $budget->period }} · {{ $budget->category }} · {{ $budget->void?'Void':number_format($budget->amount) }} · {{ $budget->reason }}</p>@endforeach
-        </details>
+            <div class="overflow-x-auto mt-4">
+                <table>
+                    <thead><tr><th>Month</th><th>Category</th><th>Count</th><th>Amount · IDR</th><th>Reason</th></tr></thead>
+                    <tbody>
+                        @foreach($budgets as $budget)
+                            <tr><td>{{ $budget->period }}</td><td>{{ $budget->category }}</td><td>{{ $budget->count }}</td>
+                                <td>{{ $budget->void?'Void':number_format($budget->amount) }}</td><td>{{ $budget->reason }}</td></tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </section>
     @endif
 </x-app-layout>

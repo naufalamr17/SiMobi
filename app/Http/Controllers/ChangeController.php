@@ -34,15 +34,15 @@ class ChangeController extends Controller
 
     public function store(ChangeRequest $request): RedirectResponse
     {
-        $result = $this->service->propose($request->user(), $request->validated());
+        $this->service->propose($request->user(), $request->validated());
 
-        return to_route('changes.index')->with('notice', 'Change #'.$result['id'].' submitted.');
+        return to_route('changes.index')->with('notice', 'Change submitted.');
     }
 
     public function decide(ReviewRequest $request, string $change): RedirectResponse
     {
         $result = $this->service->decide($request->user(), $change, $request->validated());
 
-        return back()->with('notice', 'Change #'.$change.' · '.$result['status']);
+        return back()->with('notice', 'Change · '.str_replace('_', ' ', $result['status']));
     }
 }
