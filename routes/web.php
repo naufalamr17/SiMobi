@@ -68,7 +68,8 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/notifications/{notice}', [NoticeController::class, 'open'])->whereUuid('notice')->name('notices.open');
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::get('/companies/{company}/staff/export', [DirectoryController::class, 'staffExport'])->name('staff.export');
-    Route::get('/staff', [DirectoryController::class, 'staff'])->name('staff.index');
+    Route::get('/users', [DirectoryController::class, 'staff'])->name('workspace.users.index');
+    Route::get('/staff', fn () => to_route('workspace.users.index', request()->query()))->name('staff.index');
     Route::get('/companies/{company}/staff', [DirectoryController::class, 'staff'])->name('staff.company');
     Route::post('/companies/{company}/staff', [DirectoryController::class, 'grant'])->name('staff.grant');
     Route::put('/companies/{company}/staff/roles', [DirectoryController::class, 'roles'])->name('staff.roles');
