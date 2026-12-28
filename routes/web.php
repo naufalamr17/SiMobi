@@ -5,6 +5,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DirectoryController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\HistoryController;
+use App\Http\Controllers\NoticeController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RosterController;
@@ -63,6 +64,8 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/companies/{company}/rules/delegate/{document}', [RuleController::class, 'delegate'])->name('rules.delegate');
     Route::post('/companies/{company}/status', [RuleController::class, 'toggle'])->name('rules.status');
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+    Route::get('/notifications', [NoticeController::class, 'index'])->name('notices.index');
+    Route::post('/notifications/{notice}', [NoticeController::class, 'open'])->whereUuid('notice')->name('notices.open');
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::get('/companies/{company}/staff/export', [DirectoryController::class, 'staffExport'])->name('staff.export');
     Route::get('/staff', [DirectoryController::class, 'staff'])->name('staff.index');

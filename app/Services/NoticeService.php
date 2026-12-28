@@ -23,12 +23,30 @@ class NoticeService
         if ($doc->assignee) {
             $this->outbox->add($company, $doc->assignee, 'Review required', $reference, 'tasks.show', [$id]);
         }
-        $grant = ['awaiting_ticket' => 'issue', 'issued' => 'actual'][$doc->status] ?? null;
-        if ($grant) {
-            foreach ($this->rules->team($company, $grant, $doc->branch) as $user => $name) {
+        if ($doc->status === 'issued') {
+            foreach ($this->rules->team($company, 'actual', $doc->branch) as $user => $name) {
                 $this->outbox->add($company, $user, 'Travel work assigned', $reference, 'tasks.show', [$id]);
             }
         }
+    }
+
+    public function approved(object $document, object $trip): void
+    {
+        $event = "$document->type approval complete";
+        $reference = "$document->id-$document->revision";
+        $this->outbox->add($trip->company_id, $trip->user_id, $event, $reference, 'trips.show', [$trip->id]);
+
+        $address = trim((string) config('mail.admin_address'));
+        if (! filter_var($address, FILTER_VALIDATE_EMAIL)) {
+            return;
+        }
+        $admin = User::where('email', $address)->first();
+        if ($admin?->id === $trip->user_id) {
+            return;
+        }
+        $scope = $admin ? $this->directory->memberships($admin)->get($trip->company_id) : null;
+        $user = $scope && in_array('admin', $scope->permissions, true) ? $admin->id : null;
+        $this->outbox->add($trip->company_id, $user, $event, $reference, 'tasks.show', [$document->id], $address);
     }
 
     public function review(object $company, string $id): void
@@ -87,7 +105,7 @@ class NoticeService
         }
     }
 
-    private function recipient(object $notice, array $payload): ?string
+    public function recipient(object $notice, array $payload): ?string
     {
         if (! $notice->user_id) {
             return $payload['backup'];
@@ -97,6 +115,9 @@ class NoticeService
             return null;
         }
         $route = $payload['route'];
+        if ($route === 'tasks.show' && $payload['backup']) {
+            return in_array('admin', $scope->permissions, true) && strcasecmp($user->email, $payload['backup']) === 0 ? $user->email : null;
+        }
         if ($route === 'tasks.show' && ! $this->queue->visible($user, collect([$scope]))->where('d.id', $payload['parameters'][0])->exists()) {
             return null;
         }
