@@ -37,7 +37,7 @@ class Rules
     {
         return DB::table('documents as d')->join('trips as t', 'd.trip_id', '=', 't.id')->where('t.company_id', $company->id)->where('d.status', 'pending')
             ->when(! in_array('*', $company->branches, true), fn ($query) => $query->whereIn('d.branch', $company->branches))
-            ->whereNotNull('d.snapshot->approval->substitutes')->get(['d.id', 'd.stage', 'd.type', 'd.snapshot', 'd.assignee', 'd.revision', 'd.branch', 't.user_id']);
+            ->whereNotNull('d.snapshot->approval->substitutes')->get(['d.id', 'd.stage', 'd.type', 'd.traveler', 'd.departure', 'd.snapshot', 'd.assignee', 'd.revision', 'd.branch', 't.user_id']);
     }
 
     public function team(string $company, string $ability, ?string $branch = null): Collection

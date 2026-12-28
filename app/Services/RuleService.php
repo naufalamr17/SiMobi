@@ -19,6 +19,7 @@ class RuleService
         $company = $this->policy->require($user, $id, 'admin');
         $versions = $this->rules->versions($id);
         $approvers = $this->rules->team($id, 'approve');
+        $names = $this->directory->staff($id)->pluck('name', 'user_id');
 
         $pending = collect();
         if ($this->policy->allows($company, 'override')) {
@@ -46,7 +47,7 @@ class RuleService
 
         $templates = $this->rules->templates($company->id);
 
-        return compact('company', 'versions', 'approvers', 'pending', 'examples', 'templates');
+        return compact('company', 'versions', 'approvers', 'pending', 'examples', 'templates', 'latest', 'names');
     }
 
     private function substitute(object $document): ?string
@@ -68,8 +69,10 @@ class RuleService
             abort_unless($document->status === 'pending' && (int) $data['revision'] === $document->revision, 409);
             $substitute = $this->substitute($document);
             abort_unless($substitute && ! in_array($user->id, [$trip->user_id, $substitute], true) && $this->rules->team($company, 'approve', $document->branch)->except($trip->user_id)->has($substitute), 403);
+            $reviewers = app(WorkQueue::class)->reviewers($company, [$document->assignee, $substitute]);
+            $previous = $reviewers[$document->assignee]->name ?? 'Unavailable';
             $this->directory->save('decisions', ['document_id' => $id, 'user_id' => $user->id, 'stage' => $document->stage, 'revision' => $document->revision,
-                'decision' => 'reassign', 'remarks' => $data['reason'], 'detail' => "Reviewer #$document->assignee to #$substitute"]);
+                'decision' => 'reassign', 'remarks' => $data['reason'], 'detail' => "$previous → ".$reviewers[$substitute]->name]);
             $this->directory->save('documents', ['assignee' => $substitute, 'revision' => $document->revision + 1], $id);
             $this->directory->audit($company, $user, 'document.reassigned', ['previous' => $document->assignee, 'next' => $substitute, 'document' => $id, 'stage' => $document->stage] + $data);
             app(NoticeService::class)->document($company, $id);
