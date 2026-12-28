@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\User;
 use App\Repositories\Directory;
+use Illuminate\Support\Collection;
 
 class CompanyPolicy
 {
@@ -39,6 +40,16 @@ class CompanyPolicy
         }
 
         return ! $branch || in_array('*', $company->branches, true) || in_array($branch, $company->branches, true);
+    }
+
+    public function scopes(User $user, string $ability, ?string $id, bool $includeDeleted = false): Collection
+    {
+        $scopes = $this->directory->memberships($user, $includeDeleted)
+            ->filter(fn (object $company) => $this->allows($company, $ability)
+                && ($ability !== 'admin' || in_array('*', $company->branches, true)));
+        abort_if($scopes->isEmpty() || ($id !== null && ! $scopes->has($id)), 403);
+
+        return $scopes;
     }
 
     public function require(User $user, string $id, string $ability, ?string $branch = null): object

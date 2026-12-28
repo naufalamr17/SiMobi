@@ -59,13 +59,21 @@ class DirectoryService
         return $company;
     }
 
-    public function staff(User $actor, string $id): array
+    public function staff(User $actor, ?string $id, array $filters): array
     {
-        $company = $this->administrator($actor, $id);
-        $members = $this->directory->staff($id);
-        $employees = $this->directory->employees($company)->where('active', true)->orderBy('name')->get(['name', 'branch', 'nik']);
+        $scopes = $this->policy->scopes($actor, 'admin', $id);
+        $company = $scopes->get($id);
+        $query = $this->directory->staffList($company ? [$id] : $scopes->keys()->all());
+        $editing = isset($filters['edit']) ? (clone $query)->where('m.id', $filters['edit'])->firstOrFail() : null;
+        if ($editing) {
+            abort_if($editing->user_id === $actor->id, 403);
+            $company = $scopes->get($editing->company_id);
+        }
+        $members = $query->when($filters['q'] ?? null, fn ($q, $search) => $q->whereAny(['u.name', 'u.email', 'e.nik', 'e.branch'], 'like', "%$search%"))
+            ->paginate(20)->withQueryString();
+        $employees = $company ? $this->directory->employees($company)->where('active', true)->orderBy('name')->get(['name', 'branch', 'nik']) : collect();
 
-        return compact('members', 'employees', 'company');
+        return compact('scopes', 'company', 'members', 'employees', 'editing');
     }
 
     public function staffExport(User $actor, string $id): StreamedResponse
@@ -183,12 +191,20 @@ class DirectoryService
         return app(ReportService::class)->spreadsheet(['company', ...$fields], $rows, "$company->code-employees");
     }
 
-    public function employees(User $user, string $id, string $search): array
+    public function employees(User $user, ?string $id, array $filters): array
     {
-        $company = $this->policy->require($user, $id, 'maintain');
-        $employees = $this->directory->employees($company)->whereAny(['name', 'nik', 'branch'], 'like', "%$search%")->orderBy('name')->orderBy('id')->paginate(15)->withQueryString();
+        $scopes = $this->policy->scopes($user, 'maintain', $id);
+        $company = $scopes->get($id);
+        $query = $this->directory->employeeList($company ? $scopes->only($id) : $scopes);
+        $editing = isset($filters['edit']) ? (clone $query)->where('id', $filters['edit'])->firstOrFail() : null;
+        if ($editing) {
+            $company = $scopes->get($editing->company_id);
+        }
+        $search = $filters['q'] ?? '';
+        $employees = $query->whereAny(['name', 'nik', 'branch'], 'like', "%$search%")
+            ->orderBy('name')->orderBy('id')->paginate(15)->withQueryString();
 
-        return compact('company', 'employees');
+        return compact('scopes', 'company', 'employees', 'editing');
     }
 
     public static function phone(string $number): string

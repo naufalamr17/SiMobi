@@ -41,18 +41,25 @@
                         @endif
                     </div>
                 </details>
-                @if($companies->isNotEmpty())
+                @if($companies->isNotEmpty() || $hasDeletedCompanies)
                     <details class="nav-dropdown-menu" name="main-navigation-dropdown" @click.outside="$el.open=false" @keydown.escape="$el.open=false">
                         <summary>Workspace</summary>
                         <div class="nav-dropdown">
+                            @php($policy = app(App\Policies\CompanyPolicy::class))
+                            @if($companies->contains(fn($scope) => $policy->allows($scope,'admin') && in_array('*',$scope->branches)))
+                                <a href="{{ route('staff.index') }}">User management</a>
+                            @endif
+                            @if($companies->contains(fn($scope) => $policy->allows($scope,'maintain')))
+                                <a href="{{ route('employees.index') }}">Employees</a>
+                            @endif
+                            @if($hasDeletedCompanies || $companies->contains(fn($scope) => $policy->allows($scope,'admin') && in_array('*',$scope->branches)))
+                                <a href="{{ route('history.index') }}">Activity log &amp; restore</a>
+                            @endif
                             @foreach($companies as $scope)
+                                @continue(!$policy->allows($scope,'admin') && !$policy->allows($scope,'maintain') && !$policy->allows($scope,'reports'))
                                 <section class="nav-company">
                                     <div class="nav-dropdown-heading">{{ $scope->code }}</div>
-                                    @if(in_array('admin',$scope->permissions) && in_array('*',$scope->branches))
-                                        <a href="{{ route('staff.index',$scope->id) }}">User management</a>
-                                        <a href="{{ route('history.index',$scope->id) }}">Activity log &amp; restore</a>
-                                    @endif
-                                    @foreach(['employees.index'=>['maintain','Employees'],'rules.index'=>['admin','Travel rules'],'roster.index'=>['maintain','Actual Roster'],'reports.index'=>['reports','Reports & RAB']] as $route=>[$grant,$label])
+                                    @foreach(['rules.index'=>['admin','Travel rules'],'roster.index'=>['maintain','Actual Roster'],'reports.index'=>['reports','Reports & RAB']] as $route=>[$grant,$label])
                                         @if(Route::has($route) && app(App\Policies\CompanyPolicy::class)->allows($scope,$grant))
                                             <a href="{{ route($route,$scope->id) }}">{{ $label }}</a>
                                         @endif

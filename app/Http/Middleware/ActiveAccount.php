@@ -24,7 +24,7 @@ class ActiveAccount
         $actor = $request->user();
         $response = $next($request);
         $actor ??= $request->user();
-        if ($actor && ($response->isSuccessful() || $response->isRedirection()) && ! $request->routeIs('history.index', 'trips.session')) {
+        if ($actor && ($response->isSuccessful() || $response->isRedirection()) && ! $request->routeIs('history.index', 'history.company', 'trips.session')) {
             $this->history->activity($actor, $request);
         }
 
