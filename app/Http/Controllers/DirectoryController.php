@@ -25,12 +25,14 @@ class DirectoryController extends Controller
     {
         $this->service->saveCompany($request->user(), $company, $request->validated());
 
-        return back()->with('notice', 'Company saved.');
+        return to_route('companies.index')->with('notice', 'Company saved.');
     }
 
-    public function staff(Request $request, string $company): View
+    public function staff(Request $request, ?string $company = null): View
     {
-        return view('memberships', $this->service->staff($request->user(), $company));
+        $filters = $request->validate(['company' => 'nullable|uuid', 'edit' => 'nullable|uuid', 'q' => 'nullable|string|max:100']);
+
+        return view('memberships', $this->service->staff($request->user(), $company ?? $filters['company'] ?? null, $filters));
     }
 
     public function staffExport(Request $request, string $company): StreamedResponse
@@ -42,7 +44,7 @@ class DirectoryController extends Controller
     {
         $this->service->grant($request->user(), $company, $request->validated());
 
-        return back()->with('notice', 'Company access updated.');
+        return to_route('staff.index', ['company' => $company])->with('notice', 'Company access updated.');
     }
 
     public function batch(EmployeeBatchRequest $request, string $company): RedirectResponse
@@ -57,15 +59,17 @@ class DirectoryController extends Controller
         return $this->service->export($request->user(), $company, $request->string('q'));
     }
 
-    public function employees(Request $request, string $company): View
+    public function employees(Request $request, ?string $company = null): View
     {
-        return view('directory', $this->service->employees($request->user(), $company, $request->string('q')));
+        $filters = $request->validate(['company' => 'nullable|uuid', 'edit' => 'nullable|uuid', 'q' => 'nullable|string|max:100']);
+
+        return view('directory', $this->service->employees($request->user(), $company ?? $filters['company'] ?? null, $filters));
     }
 
     public function employee(DirectoryRequest $request, string $company, ?string $employee = null): RedirectResponse
     {
         $this->service->saveEmployee($request->user(), $company, $employee, $request->validated());
 
-        return back()->with('notice', 'Employee saved.');
+        return to_route('employees.index', ['company' => $company])->with('notice', 'Employee saved.');
     }
 }

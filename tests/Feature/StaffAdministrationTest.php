@@ -18,3 +18,25 @@ test('company-wide administrators grant verified employee access without self pr
     $this->post($url, array_replace($input, ['active' => 0]))->assertRedirect();
     $this->assertDatabaseHas('memberships', ['user_id' => $staff->id, 'active' => 0]);
 });
+
+it('lists only authorized companies and branches in the shared tables', function (): void {
+    $admin = staffMember(1, ['admin', 'maintain']);
+    staffMember(2, ['admin', 'maintain'], $admin);
+    DB::table('memberships')->where('user_id', $admin->id)->update(['branches' => '["*"]']);
+    $first = staffMember(1, ['submit']);
+    $second = staffMember(2, ['submit']);
+    $company = fixtureKey('companies', 2);
+    $this->actingAs($admin)->get('/staff')->assertOk()->assertSee($first->email)->assertSee($second->email);
+    $this->get("/staff?company=$company")->assertSee($second->email)->assertDontSee($first->email);
+    $this->get('/employees')->assertSee($first->name)->assertSee($second->name)->assertDontSee('<details class="card"', false);
+    $this->get("/employees?company=$company")->assertSee($second->name)->assertDontSee($first->name);
+    $this->get('/history')->assertSee($first->name)->assertSee($second->name);
+    $this->get("/history?company=$company")->assertSee($second->name)->assertDontSee($first->name);
+    $this->get('/dashboard')->assertSee('href="'.route('staff.index').'"', false);
+    DB::table('memberships')->where('user_id', $admin->id)->where('company_id', $company)->update(['branches' => '["Other"]']);
+    $this->get('/employees')->assertSee($first->name)->assertDontSee($second->name);
+    $this->get("/staff?company=$company")->assertForbidden();
+    $this->get("/history?company=$company")->assertForbidden();
+    $this->get('/employees?edit='.DB::table('memberships')->where('user_id', $second->id)->value('employee_id'))->assertNotFound();
+    $this->get('/staff?company='.fake()->uuid())->assertForbidden();
+});

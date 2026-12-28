@@ -33,10 +33,21 @@ class Directory
             });
     }
 
+    public function employeeList(Collection $scopes): Builder
+    {
+        return DB::table('employees')->whereNull('deleted_at')->where(function (Builder $query) use ($scopes): void {
+            foreach ($scopes as $scope) {
+                $query->orWhere(function (Builder $branch) use ($scope): void {
+                    $branch->where('company_id', $scope->id)
+                        ->when(! in_array('*', $scope->branches, true), fn (Builder $q) => $q->whereIn('branch', $scope->branches));
+                });
+            }
+        });
+    }
+
     public function employees(object $company): Builder
     {
-        return DB::table('employees')->whereNull('deleted_at')->where('company_id', $company->id)
-            ->when(! in_array('*', $company->branches, true), fn (Builder $query) => $query->whereIn('branch', $company->branches));
+        return $this->employeeList(collect([$company]));
     }
 
     public function company(string $id, bool $includeDeleted = false): object
@@ -74,10 +85,18 @@ class Directory
         $this->save('audits', ['company_id' => $company, 'user_id' => $user->id, 'event' => $event, 'details' => encrypt($details)]);
     }
 
+    public function staffList(array $companies): Builder
+    {
+        return DB::table('memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')
+            ->leftJoin('employees as e', 'e.id', '=', 'm.employee_id')
+            ->whereIn('m.company_id', $companies)->whereNull('m.deleted_at')
+            ->select('m.*', 'u.email', 'u.name', 'e.nik', 'e.organization', 'e.position', 'e.branch')
+            ->orderBy('u.name')->orderBy('m.id');
+    }
+
     public function staff(string $company): Collection
     {
-        return DB::table('memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->leftJoin('employees as e', 'e.id', '=', 'm.employee_id')
-            ->where('m.company_id', $company)->whereNull('m.deleted_at')->select('m.*', 'u.email', 'u.name', 'e.nik', 'e.organization', 'e.position', 'e.branch')->orderBy('u.name')->get();
+        return $this->staffList([$company])->get();
     }
 
     public function staffAccount(string $email, object $employee, ?string $password = null): User

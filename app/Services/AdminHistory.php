@@ -54,16 +54,25 @@ class AdminHistory
         }
     }
 
-    public function listing(User $actor, string $id, string $search, bool $deleted): array
+    public function listing(User $actor, ?string $id, string $search, bool $deleted): array
     {
-        $company = $this->administrator($actor, $id, true);
-        $entries = $this->history->entries($id, $search, $deleted);
+        $scopes = $this->policy->scopes($actor, 'admin', $id, true);
+        $company = $scopes->get($id);
+        $entries = $this->history->entries($company ? [$id] : $scopes->keys()->all(), $search, $deleted);
         foreach ($entries as $entry) {
             $data = decrypt($entry->details);
             $entry->reason = is_string($data['reason'] ?? null) ? $data['reason'] : null;
             $entry->fields = [];
             if ($entry->subject) {
-                foreach ($data['before'] as $key => $value) {
+                $before = $data['before'];
+                $entry->label = match ($entry->subject) {
+                    'companies' => $before->legal_name,
+                    'employees', 'roster_plans' => "$before->name · $before->nik",
+                    'memberships' => $entry->member_name,
+                    'trips' => "$before->reason · $before->destination",
+                    default => null,
+                };
+                foreach ($before as $key => $value) {
                     if ($value !== $data['after']->$key && ! in_array($key, ['updated_at', 'revision'], true)) {
                         $entry->fields[] = $key;
                     }
@@ -72,7 +81,7 @@ class AdminHistory
             unset($entry->details);
         }
 
-        return compact('entries', 'company');
+        return compact('entries', 'company', 'scopes');
     }
 
     private function guard(object $scope, User $actor, string $table, object $row, ?object $restore = null): void

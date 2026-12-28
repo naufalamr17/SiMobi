@@ -1,24 +1,28 @@
 <x-app-layout>
     @php
         $roles = App\Policies\CompanyPolicy::ROLES;
-        $editing = $members->firstWhere('id', request('edit'));
+
         $permissions = $editing ? json_decode($editing->permissions, true) : [];
         $selected = old('role', $editing ? App\Policies\CompanyPolicy::role($permissions) : 'User');
     @endphp
-    <div class="kicker">{{ $company->legal_name }}</div>
-    <div class="row justify-between mb-4">
-        <h1>User management</h1>
-        <div class="row">
-            @if(in_array('export', $company->permissions))
-                <a href="{{ route('staff.export', $company->id) }}">Export Excel</a>
-            @endif
-            <a class="btn" href="{{ route('staff.index', [$company->id, 'new'=>1]) }}">+ Add user</a>
-        </div>
-    </div>
-    @if($employees->isEmpty()) @include('employee-batch') @endif
-    @if(($editing && $editing->user_id !== auth()->id()) || request('new') || $errors->any())
+    <h1>User management</h1>
+    <form class="card row items-end" action="{{ route('staff.index') }}">
+        @include('company-filter')
+        <label class="grow">Find user<input name="q" value="{{ request('q') }}" placeholder="Name, email, NIK or branch"></label>
+        <button class="secondary">Filter</button>
+        <a href="{{ route('staff.index') }}">Reset</a>
+        <button class="btn" name="new" value="1">+ Add user</button>
+    </form>
+    @if(!$company && request('new'))
+        <p class="mb-4">Select a company to add a user.</p>
+    @endif
+    @if($company && in_array('export',$company->permissions))
+        <a class="secondary mb-4" href="{{ route('staff.export',$company->id) }}">Export {{ $company->code }} · Excel</a>
+    @endif
+    @if($company && $employees->isEmpty()) @include('employee-batch') @endif
+    @if($company && ($editing || request('new') || $errors->any()))
         <form class="card" method="post" action="{{ route('staff.grant',$company->id) }}" x-data="{role:@js($selected)}">@csrf
-            <h2>{{ $editing ? 'Edit access' : 'Add user' }}</h2>
+            <h2>{{ $editing ? 'Edit access' : 'Add user' }} · {{ $company->code }}</h2>
             <div class="fields">
                 <label>Work email<input type="email" name="email" value="{{ old('email',$editing?->email) }}" @readonly($editing) required></label>
                 <label>Employee
@@ -60,27 +64,29 @@
                     </div>
                 </details>
             @endunless
-            <div class="row mt-4"><button class="btn">Save user</button><a href="{{ route('staff.index',$company->id) }}">Cancel</a></div>
+            <div class="row mt-4"><button class="btn">Save user</button><a href="{{ route('staff.index',['company'=>$company->id]) }}">Cancel</a></div>
         </form>
     @endif
-    <section class="card overflow-x-auto" x-data="{search:''}">
-        <label class="mb-3">Find user<input type="search" x-model="search" placeholder="Name, email, NIK or role"></label>
+    <section class="card overflow-x-auto">
         <table>
-            <thead><tr><th>Name / NIK</th><th>Department / Position</th><th>Email</th><th>Branch</th><th>Role</th><th>Status</th><th>Action</th></tr></thead>
+            <thead><tr><th>Company</th><th>Name / NIK</th><th>Department / Position</th><th>Email</th><th>Branch</th><th>Role</th><th>Status</th><th>Action</th></tr></thead>
             <tbody>
                 @forelse($members as $member)
-                    <tr x-show="$el.textContent.toLowerCase().includes(search.trim().toLowerCase())">
+                    @php($scope = $scopes[$member->company_id])
+                    <tr>
+                        <td>{{ $scope->code }}</td>
                         <td>{{ $member->name }}<br><small>{{ $member->nik }}</small></td>
                         <td>{{ $member->organization }}<br><small>{{ $member->position }}</small></td>
                         <td>{{ $member->email }}</td><td>{{ $member->branch }}</td>
                         <td>{{ App\Policies\CompanyPolicy::role(json_decode($member->permissions,true)) }}</td>
                         <td><span class="tag">{{ $member->active?'Active':'Disabled' }}</span></td>
-                        <td>@if($member->user_id===auth()->id()) You @else <a href="{{ route('staff.index',[$company->id,'edit'=>$member->id]) }}">Edit</a> @include('delete-record',['subject'=>'memberships','record'=>$member]) @endif</td>
+                        <td>@if($member->user_id===auth()->id()) You @else <div class="row"><a href="{{ route('staff.index',['company'=>$scope->id,'edit'=>$member->id]) }}">Edit</a> @include('delete-record',['company'=>$scope,'subject'=>'memberships','record'=>$member])</div> @endif</td>
                     </tr>
                 @empty
-                    <tr><td colspan="7">No users yet.</td></tr>
+                    <tr><td colspan="8">No users yet.</td></tr>
                 @endforelse
             </tbody>
         </table>
+        {{ $members->links() }}
     </section>
 </x-app-layout>

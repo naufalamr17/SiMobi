@@ -19,7 +19,8 @@ foreach (['company', 'document', 'change', 'trip', 'proof', 'employee', 'audit',
 
 Route::get('/', fn () => to_route(auth()->check() ? 'dashboard' : 'login'));
 Route::middleware('auth')->group(function (): void {
-    Route::get('/companies/{company}/history', [HistoryController::class, 'index'])->name('history.index');
+    Route::get('/history', [HistoryController::class, 'index'])->name('history.index');
+    Route::get('/companies/{company}/history', [HistoryController::class, 'index'])->name('history.company');
     Route::delete('/companies/{company}/records/{subject}/{record}', [HistoryController::class, 'destroy'])->whereUuid('record')->name('history.destroy');
     Route::post('/companies/{company}/history/{audit}/undo', [HistoryController::class, 'undo'])->whereUuid('audit')->name('history.undo');
     Route::get('/documents/{document}', DocumentController::class)->whereUuid('document')->name('documents.download');
@@ -64,13 +65,15 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::get('/companies/{company}/staff/export', [DirectoryController::class, 'staffExport'])->name('staff.export');
-    Route::get('/companies/{company}/staff', [DirectoryController::class, 'staff'])->name('staff.index');
+    Route::get('/staff', [DirectoryController::class, 'staff'])->name('staff.index');
+    Route::get('/companies/{company}/staff', [DirectoryController::class, 'staff'])->name('staff.company');
     Route::post('/companies/{company}/staff', [DirectoryController::class, 'grant'])->name('staff.grant');
     Route::get('/companies', [DirectoryController::class, 'index'])->name('companies.index');
     Route::post('/companies/{company?}', [DirectoryController::class, 'company'])->whereUuid('company')->name('companies.save');
     Route::post('/companies/{company}/employees/batch', [DirectoryController::class, 'batch'])->name('employees.batch');
     Route::get('/companies/{company}/employees/export', [DirectoryController::class, 'export'])->name('employees.export');
-    Route::get('/companies/{company}/employees', [DirectoryController::class, 'employees'])->whereUuid('company')->name('employees.index');
+    Route::get('/employees', [DirectoryController::class, 'employees'])->name('employees.index');
+    Route::get('/companies/{company}/employees', [DirectoryController::class, 'employees'])->name('employees.company');
     Route::post('/companies/{company}/employees/{employee?}', [DirectoryController::class, 'employee'])->whereUuid(['company', 'employee'])->name('employees.save');
 });
 

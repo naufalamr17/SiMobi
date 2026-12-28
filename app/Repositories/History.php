@@ -9,14 +9,16 @@ use Illuminate\Support\Str;
 
 class History
 {
-    public function entries(string $company, string $search, bool $deleted): LengthAwarePaginator
+    public function entries(array $companies, string $search, bool $deleted): LengthAwarePaginator
     {
         return DB::table('audits as a')->join('users as u', 'u.id', '=', 'a.user_id')
             ->leftJoin('audits as undo', 'undo.reverses', '=', 'a.id')
-            ->where('a.company_id', $company)
+            ->whereIn('a.company_id', $companies)
             ->when($search !== '', fn ($q) => $q->whereAny(['u.name', 'a.event'], 'like', "%$search%"))
             ->when($deleted, fn ($q) => $q->where('a.event', 'like', '%.deleted')->whereNull('undo.id'))
-            ->select('a.*', 'u.name', 'undo.id as undone')
+            ->leftJoin('memberships as m', fn ($join) => $join->on('m.id', '=', 'a.record_id')->on('m.company_id', '=', 'a.company_id')->where('a.subject', 'memberships'))
+            ->leftJoin('users as member', 'member.id', '=', 'm.user_id')
+            ->select('a.*', 'u.name', 'undo.id as undone', 'member.name as member_name')
             ->latest('a.id')->paginate(20)->withQueryString();
     }
 
