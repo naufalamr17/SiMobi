@@ -2,6 +2,8 @@
 
 namespace App\Repositories;
 
+use App\Policies\CompanyPolicy;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -42,12 +44,26 @@ class Rules
 
     public function team(string $company, string $ability, ?string $branch = null): Collection
     {
+        return $this->teamQuery($company, $ability, $branch)->pluck('u.name', 'u.id');
+    }
+
+    public function administrators(string $company, string $branch): Collection
+    {
+        return $this->teamQuery($company, 'admin', $branch)
+            ->get(['m.user_id', 'm.role', 'm.permissions'])
+            ->filter(fn (object $member) => CompanyPolicy::role($member) === 'Administrator')
+            ->pluck('user_id');
+    }
+
+    private function teamQuery(string $company, string $ability, ?string $branch): Builder
+    {
         return DB::table('memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->join('employees as e', 'e.id', '=', 'm.employee_id')
             ->where('m.company_id', $company)->where('m.active', 1)->where('u.active', 1)->where('e.active', 1)
+            ->whereNull('m.deleted_at')->whereNull('e.deleted_at')
             ->whereJsonContains('m.permissions', $ability)->where(function ($query) use ($branch): void {
                 if ($branch) {
                     $query->whereJsonContains('m.branches', '*')->orWhereJsonContains('m.branches', $branch);
                 }
-            })->orderBy('u.name')->pluck('u.name', 'u.id');
+            })->orderBy('u.name');
     }
 }
