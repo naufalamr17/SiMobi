@@ -90,6 +90,11 @@ class NoticeService
 
                     continue;
                 }
+                if (str_ends_with(strtolower($email), '@simobi.example.invalid') && ! in_array(config('mail.default'), ['log', 'array'], true)) {
+                    $this->outbox->finish($notice, 'in_app');
+
+                    continue;
+                }
                 $subject = "SiMobi · $notice->code · $notice->event";
                 $url = route($payload['route'], $payload['parameters']);
                 Mail::raw($subject."\n\n".$url, fn (Message $message) => $message->to($email)->subject($subject));

@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use Database\Seeders\SiMobiDemoSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -22,7 +23,7 @@ test('local workflow setup retains the existing login and refuses a second batch
 
 it('seeds five named roles, two active companies and reviewable trips without replacing accounts', function (): void {
     $disk = Storage::fake('local');
-    $this->seed();
+    $this->seed(SiMobiDemoSeeder::class);
     $disk->assertExists('simobi-demo-login.txt');
     $logins = $disk->get('simobi-demo-login.txt');
     $this->assertDatabaseCount('users', 5);
@@ -34,7 +35,7 @@ it('seeds five named roles, two active companies and reviewable trips without re
     foreach (['Administrator', 'Creator', 'Approver', 'User', 'Operations'] as $role) {
         expect(DB::table('memberships')->where('role', $role)->count())->toBe(2);
     }
-    $this->seed();
+    $this->seed(SiMobiDemoSeeder::class);
     $this->assertDatabaseCount('users', 5);
     expect($disk->get('simobi-demo-login.txt'))->toBe($logins);
     foreach (explode(PHP_EOL, trim($logins)) as $login) {

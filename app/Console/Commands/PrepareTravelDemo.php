@@ -21,8 +21,8 @@ class PrepareTravelDemo extends Command
 
     public function handle(Directory $directory, RuleService $service, TripService $trips): int
     {
-        if (! app()->environment(['local', 'testing']) || ! in_array(config('mail.default'), ['array', 'log'], true)) {
-            $this->error('Requires a local database and log or array mail.');
+        if (! app()->environment(['local', 'testing'])) {
+            $this->error('Demo accounts require a local or testing environment.');
 
             return self::FAILURE;
         }
