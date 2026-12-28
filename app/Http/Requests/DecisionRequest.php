@@ -8,7 +8,7 @@ class DecisionRequest extends FormRequest
 {
     public function rules(): array
     {
-        $rules = ['revision' => 'required|integer|min:1', 'decision' => $this->routeIs('ticketDecision') ? 'required|in:approve,reject' : 'required|in:approve,reject,issue,actual', 'remarks' => 'required_if:decision,reject|nullable|string|max:1000', 'detail' => 'required_if:decision,reject|nullable|string|max:1000'];
+        $rules = ['revision' => 'required|integer|min:1', 'decision' => $this->routeIs('ticketDecision') ? 'required|in:approve,reject' : 'required|in:approve,approve_final,reject,issue,actual', 'remarks' => 'required_if:decision,reject,approve_final|nullable|string|max:1000', 'detail' => 'required_if:decision,reject|nullable|string|max:1000'];
 
         return $rules + match ($this->input('decision')) {
             'issue' => ['ticket' => 'required|file|mimes:pdf,jpg,jpeg,png|max:2048'],

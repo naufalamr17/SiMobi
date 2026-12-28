@@ -9,7 +9,7 @@
                 <strong>Stage {{ $document->stage+1 }} · {{ $canAct?'Assigned to you':'Reviewer · '.($document->reviewer_name??'Unassigned') }}</strong>
                 @if($document->user_id===auth()->id())
                     <p>You submitted this request. A separate reviewer must decide it.</p>
-                @elseif(!$canAct)
+                @elseif(!$canAct && !$canFinalize)
                     <p>Only the assigned reviewer can approve or reject this stage.</p>
                 @endif
             </div>
@@ -50,6 +50,17 @@
             @includeIf('document-print')
         </div>
     </div>
+    @if($canFinalize)
+        <form method="post" action="{{ route('tasks.store',[$document->id]+request()->query()) }}" class="card">
+            @csrf<input type="hidden" name="revision" value="{{ $document->revision }}">
+            <h2>Administrator approval</h2>
+            <p>This decision skips all remaining stages. {{ in_array($document->type,['Flight','Rail']) ? 'The ticket goes directly to booking.' : 'The document will be approved.' }}</p>
+            <label class="my-3">Reason for final approval
+                <textarea name="remarks" maxlength="1000" required>{{ old('remarks') }}</textarea>
+            </label>
+            <button class="btn" name="decision" value="approve_final">Approve and finish</button>
+        </form>
+    @endif
     @include('actual-condition')
     @if($canAct && $document->status!=='approved')
         <form method="post" enctype="multipart/form-data" action="{{ route('tasks.store',[$document->id]+request()->query()) }}" class="card">
@@ -77,7 +88,7 @@
     <section class="card">
         <h2>Decision history</h2>
         @forelse($history as $event)
-            <div class="mb-3"><strong>{{ $event->name }} · {{ ucfirst($event->decision) }}</strong><small>{{ $event->created_at }} · Stage {{ $event->stage+1 }}</small><p>{{ $event->remarks }} {{ $event->detail }}</p></div>
+            <div class="mb-3"><strong>{{ $event->name }} · {{ $event->decision==='approve_final' ? 'Administrator final approval' : ucfirst($event->decision) }}</strong><small>{{ $event->created_at }} · Stage {{ $event->stage+1 }}</small><p>{{ $event->remarks }} {{ $event->detail }}</p></div>
         @empty
             <p>No decisions yet.</p>
         @endforelse
