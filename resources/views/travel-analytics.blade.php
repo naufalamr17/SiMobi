@@ -48,17 +48,7 @@
                 <a href="#report-table" @click="tab='Branches'">By branch <span aria-hidden="true">↗</span></a>
             </div>
             <div class="analytics-metrics">
-                <div>
-                    <span>Flights</span>
-                    <b>{{ $amount($totals->sum('flight')) }}</b>
-                    <div class="mini-bars" role="img" aria-label="Monthly flights, January to December">
-                        @foreach($months as $date => $month)
-                            <i title="{{ $monthName($date) }} · {{ $month['flight'] }} flights"
-                                style="height:{{ 100 * $month['flight'] / max(1, $totals->max('flight')) }}%"
-                                @class(['is-empty' => !$month['flight'], 'is-current' => $period === $date])></i>
-                        @endforeach
-                    </div>
-                </div>
+                @include('monthly-ticket-bars', ['mode' => 'flight', 'label' => 'Flights', 'unit' => 'flight'])
                 <div>
                     <span>Employees</span>
                     <b>{{ $amount($staff->sum('total')) }}</b>
@@ -72,15 +62,7 @@
                         </div>
                     </div>
                 </div>
-                <div>
-                    <span>Rail</span>
-                    <b>{{ $amount($totals->sum('rail')) }}</b>
-                    <svg viewBox="0 0 110 30" preserveAspectRatio="none" class="rail-trend" role="img" aria-label="Monthly rail tickets, January to December">
-                        <defs><linearGradient id="rail-fill" x2="0" y2="1"><stop stop-color="#11bb54" stop-opacity=".2"/><stop offset="1" stop-color="#11bb54" stop-opacity="0"/></linearGradient></defs>
-                        <path d="M0 29H110 M0 2H110" stroke="#dce1dd" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>
-                        <path d="M0 29 @foreach($months as $month) L{{ $loop->index * 10 }} {{ 29 - 26 * $month['rail'] / max(1, $totals->max('rail')) }} @endforeach V29" fill="url(#rail-fill)" stroke="#0db74b" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
-                    </svg>
-                </div>
+                @include('monthly-ticket-bars', ['mode' => 'rail', 'label' => 'Rail', 'unit' => 'rail ticket'])
             </div>
         </section>
 
