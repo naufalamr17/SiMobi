@@ -35,6 +35,12 @@ class Trips
         return $trip;
     }
 
+    public function isDeletedDraft(User $user, string $id): bool
+    {
+        return DB::table('trips')->where('id', $id)->where('user_id', $user->id)
+            ->where('status', 'draft')->whereNotNull('deleted_at')->exists();
+    }
+
     public function documents(string $trip, bool $lock = false): Collection
     {
         return DB::table('documents')->where('trip_id', $trip)->orderBy('id')->when($lock, fn ($query) => $query->lockForUpdate())->get();

@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\TripRequest;
+use App\Repositories\Trips;
 use App\Services\TripService;
+use Illuminate\Database\RecordNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,9 +26,19 @@ class TripController extends Controller
         return to_route('trips.show', $this->service->create($request->user(), $request->validated('company'), $request->validated('reason', 'PerDin')));
     }
 
-    public function show(Request $request, string $trip): View
+    public function show(Request $request, string $trip, Trips $trips): View|RedirectResponse
     {
-        return view('trip', $this->service->detail($request->user(), $trip));
+        try {
+            $details = $this->service->detail($request->user(), $trip);
+        } catch (RecordNotFoundException $exception) {
+            if (! $trips->isDeletedDraft($request->user(), $trip)) {
+                throw $exception;
+            }
+
+            return to_route('trips.index')->with('notice', 'This draft has been deleted.');
+        }
+
+        return view('trip', $details);
     }
 
     public function session(Request $request, string $trip): JsonResponse
