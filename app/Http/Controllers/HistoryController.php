@@ -24,6 +24,10 @@ class HistoryController extends Controller
     {
         $this->history->remove($request->user(), $company, $subject, $record, $request->validated('reason'));
 
+        if ($subject === 'trips') {
+            return to_route('trips.index')->with('notice', 'Draft deleted. Restore it from Activity log & restore under Deleted records.');
+        }
+
         return to_route('history.company', [$company, 'deleted' => 1])->with('notice', 'Deleted. Restore from Activity log under Deleted records.');
     }
 

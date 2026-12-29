@@ -3,6 +3,26 @@
 use App\Policies\CompanyPolicy;
 use Illuminate\Support\Facades\DB;
 
+it('returns to My Requests after deleting a draft and handles its old link for the owner only', function (): void {
+    $admin = staffMember(1, CompanyPolicy::PERMISSIONS);
+    $company = fixtureKey('companies');
+    DB::table('companies')->where('id', $company)->update(['status' => 'active']);
+    DB::table('memberships')->where('user_id', $admin->id)->update(['branches' => '["*"]']);
+    $this->actingAs($admin)->post('/trips', compact('company'))->assertRedirect();
+    $trip = fixtureKey('trips');
+    $url = "/trips/$trip";
+    $delete = "/companies/$company/records/trips/$trip";
+    $this->get($url)->assertOk()->assertSee($delete);
+
+    $this->from($url)->delete($delete, ['reason' => 'Duplicate draft'])->assertRedirect('/trips');
+    $this->get('/trips')->assertOk()->assertSeeText('Draft deleted')->assertDontSee($url);
+    $this->get($url)->assertRedirect('/trips')->assertSessionHas('notice');
+    $this->getJson("$url/session")->assertNotFound();
+    $this->get('/trips/'.fake()->uuid())->assertNotFound();
+    $this->actingAs(staffMember(1, ['submit']))->get($url)->assertNotFound();
+    $this->actingAs($admin)->get("/companies/$company/history?deleted=1")->assertOk()->assertSeeText('Duplicate draft');
+});
+
 it('lets company administrators delete and restore a company while retaining its records', function (): void {
     $admin = staffMember(1, CompanyPolicy::PERMISSIONS);
     $staff = staffMember(1, ['submit']);
